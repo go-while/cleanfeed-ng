@@ -16,7 +16,7 @@ BEGIN {
 }
 
 package main;
-our (%hdr, %state, %config);
+our (%hdr, %state, %config, $Runtime_Banner_Logged, $Last_Trim, $Last_Stats, $Last_Bad_Mtime_Check);
 our $body;
 
 do "$FindBin::Bin/../cleanfeed" or die "Cannot load cleanfeed: $@ $!";
@@ -130,5 +130,288 @@ ok(classify(content_type => 'multipart/signed; protocol="application/pgp-signatu
                   . (("QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ejAx\n") x 400)
                   . "--s--\n"),
    'large base64 payload disguised as a signature is still caught by the base64 line check');
+
+# The omitted-Content-Type attachment fallback must only trigger when a single
+# MIME part has Content-Disposition: attachment, no Content-Type, and a
+# base64/binary Content-Transfer-Encoding in that same part's headers.
+is(classify(content_type => 'multipart/mixed; boundary="m"',
+            body => "--m\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nSGVsbG8gd29ybGQ=\n"
+                  . "--m\nContent-Type: text/x-patch; name=\"fix.patch\"\nContent-Disposition: attachment; filename=\"fix.patch\"\n"
+                  . "Content-Transfer-Encoding: 7bit\n\n--- a/file\n+++ b/file\n--m--\n"),
+   0, 'base64 text/plain body with 7bit text/x-patch attachment is not a binary');
+
+is(classify(content_type => 'multipart/mixed; boundary="m"',
+            body => "--m\nContent-Type: text/plain; charset=UTF-8\n\nSee attached text.\n"
+                  . "--m\nContent-Type: text/plain; name=\"notes.txt\"\nContent-Disposition: attachment; filename=\"notes.txt\"\n"
+                  . "Content-Transfer-Encoding: base64\n\nSGVsbG8gd29ybGQ=\n--m--\n"),
+   0, 'base64 text/plain attachment is not a binary');
+
+is(classify(content_type => 'multipart/mixed; boundary="m"',
+            body => "--m\nContent-Type: text/plain\n\nSee attachment.\n"
+                  . "--m\nContent-Disposition: attachment; filename=\"payload.bin\"\n"
+                  . "Content-Transfer-Encoding: base64\n\nQUJDRA==\n--m--\n"),
+   'MIME attachment', 'base64 attachment part without Content-Type is still detected as binary');
+is($state{file_extension}, 'bin', 'filename extension is extracted for omitted-Content-Type attachment');
+
+is(classify(content_type => 'multipart/mixed; boundary="m"',
+            body => "--m\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nSGVsbG8=\n"
+                  . "--m\nContent-Disposition: attachment; filename=\"notes.txt\"\n"
+                  . "Content-Transfer-Encoding: 7bit\n\nPlain text.\n--m--\n"),
+   0, 'base64 transfer encoding in another part does not classify a 7bit attachment as binary');
+
+# Folded headers and stray "--" lines inside part headers must not evade the
+# omitted-Content-Type attachment check, and end-to-end filter_art() must emit
+# [CF-BINARY-MIME] while keeping text/* attachments accepted.
+{
+    get_config();
+    $config{statfile} = '';
+    $config{html_statfile} = '';
+    $config{metrics_status_file} = '';
+    $config{metrics_csv_file} = '';
+    $config{debug_batch_directory} = '';
+    $config{policy_enabled} = 0;
+    $config{long_line_mode} = 'off';
+    $config{malformed_encoding_check} = 0;
+    $config{binary_byte_profile_enabled} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{block_late_cancels} = 0;
+    $config{block_binaries} = 1;
+    $config{block_all_binaries} = 0;
+    $config{do_md5} = 0;
+    $config{do_phl} = 0;
+    $config{do_phn} = 0;
+    $config{do_phr} = 0;
+    $config{do_fsl} = 0;
+    $config{do_scoring_filter} = 0;
+    $config{timer_info} = 0;
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+
+    my $filter_mime = sub {
+        my (%a) = @_;
+        my $art_body = defined $a{body} ? $a{body} : '';
+        %hdr = (
+            From => 'poster@example.invalid',
+            Subject => 'MIME attachment check',
+            Newsgroups => ($a{groups} || 'comp.misc'),
+            'Message-ID' => ($a{mid} || '<mime-check@example.invalid>'),
+            Path => 'peer.example!not-for-mail',
+            'MIME-Version' => '1.0',
+            'Content-Type' => (exists $a{content_type} ? $a{content_type} : 'text/plain'),
+            __BODY__ => $art_body,
+            __LINES__ => ($art_body =~ tr/\n//),
+        );
+        return filter_art();
+    };
+
+    my $folded_cd_body = "--mixFoldCD\r\nContent-Type: text/plain\r\n\r\nSee attached file.\r\n\r\n"
+        . "--mixFoldCD\r\nContent-Disposition:\r\n attachment; filename=\"evil.bin\"\r\n"
+        . "Content-Transfer-Encoding: base64\r\n\r\nQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\r\n\r\n--mixFoldCD--\r\n";
+    like($filter_mime->(
+            mid => '<mime-folded-cd@example.invalid>',
+            content_type => 'multipart/mixed; boundary="mixFoldCD"',
+            body => $folded_cd_body,
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'folded Content-Disposition attachment without Content-Type is rejected as CF-BINARY-MIME');
+    is($state{file_extension}, 'bin',
+        'filename extension is extracted from folded Content-Disposition');
+
+    my $folded_cte_body = "--mixFoldCTE\r\nContent-Type: text/plain\r\n\r\nSee attached file.\r\n\r\n"
+        . "--mixFoldCTE\r\nContent-Disposition: attachment; filename=\"evil.bin\"\r\n"
+        . "Content-Transfer-Encoding:\r\n base64\r\n\r\nQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\r\n\r\n--mixFoldCTE--\r\n";
+    like($filter_mime->(
+            mid => '<mime-folded-cte@example.invalid>',
+            content_type => 'multipart/mixed; boundary="mixFoldCTE"',
+            body => $folded_cte_body,
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'folded Content-Transfer-Encoding base64 attachment without Content-Type is rejected as CF-BINARY-MIME');
+
+    my $stray_dash_body = "--mixStrayDash\r\nContent-Type: text/plain\r\n\r\nSee attached file.\r\n\r\n"
+        . "--mixStrayDash\r\nContent-Disposition: attachment; filename=\"evil.bin\"\r\n"
+        . "--x\r\nContent-Transfer-Encoding: base64\r\n\r\nQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\r\n\r\n--mixStrayDash--\r\n";
+    like($filter_mime->(
+            mid => '<mime-stray-dash@example.invalid>',
+            content_type => 'multipart/mixed; boundary="mixStrayDash"',
+            body => $stray_dash_body,
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'stray --x line inside part headers does not split attachment from Content-Transfer-Encoding');
+    is($state{file_extension}, 'bin',
+        'filename extension is extracted when stray --x line is in part headers');
+
+    # Boundary with regex metacharacters must be safely quoted.
+    my $meta_boundary_body = "--a+b.c(d)[e]\r\nContent-Type: text/plain\r\n\r\nText.\r\n"
+        . "--a+b.c(d)[e]\r\nContent-Disposition: attachment; filename=\"evil.bin\"\r\n"
+        . "--x\r\nContent-Transfer-Encoding: base64\r\n\r\nQUJDRA==\r\n--a+b.c(d)[e]--\r\n";
+    like($filter_mime->(
+            mid => '<mime-meta-boundary@example.invalid>',
+            content_type => 'multipart/mixed; boundary="a+b.c(d)[e]"',
+            body => $meta_boundary_body,
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'regex metacharacters in MIME boundary are safely quoted');
+
+    # Fallback when top-level Content-Type has no usable boundary stays as
+    # strict as whole-body matching.
+    like($filter_mime->(
+            mid => '<mime-no-boundary@example.invalid>',
+            content_type => 'multipart/mixed',
+            body => "Content-Disposition:\r\n attachment; filename=\"evil.bin\"\r\n--x\r\nContent-Transfer-Encoding:\r\n base64\r\n\r\nQUJDRA==\r\n",
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'missing multipart boundary falls back to whole-body attachment detection');
+
+    # Nested multipart/mixed part uses whole-body fallback without recursive walk.
+    my $nested_multipart_body = "--outer\r\nContent-Type: text/plain\r\n\r\nOuter text.\r\n\r\n"
+        . "--outer\r\nContent-Type: multipart/mixed; boundary=\"inner\"\r\n\r\n"
+        . "--inner\r\nContent-Type: text/plain\r\n\r\nInner text.\r\n\r\n"
+        . "--inner\r\nContent-Disposition: attachment; filename=x.exe\r\n"
+        . "Content-Transfer-Encoding: base64\r\n\r\nQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\r\n\r\n"
+        . "--inner--\r\n\r\n--outer--\r\n";
+    like($filter_mime->(
+            mid => '<mime-nested-multipart@example.invalid>',
+            content_type => 'multipart/mixed; boundary="outer"',
+            body => $nested_multipart_body,
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'nested multipart/mixed attachment without Content-Type is rejected as CF-BINARY-MIME');
+    is($state{file_extension}, 'exe',
+        'filename extension is extracted for nested multipart/mixed attachment');
+
+    # Folded Content-Type: text/plain and existing text attachment / patch cases stay accepted.
+    is($filter_mime->(
+            mid => '<mime-folded-ct-text@example.invalid>',
+            content_type => 'multipart/mixed; boundary="m"',
+            body => "--m\r\nContent-Type:\r\n text/plain; charset=UTF-8\r\n"
+                  . "Content-Disposition: attachment; filename=\"notes.txt\"\r\n"
+                  . "Content-Transfer-Encoding: base64\r\n\r\nSGVsbG8gd29ybGQ=\r\n--m--\r\n",
+        ),
+        '', 'base64 attachment with folded text/plain Content-Type stays accepted');
+
+    is($filter_mime->(
+            mid => '<mime-text-att@example.invalid>',
+            content_type => 'multipart/mixed; boundary="m"',
+            body => "--m\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nSee attached text.\r\n"
+                  . "--m\r\nContent-Type: text/plain; name=\"notes.txt\"\r\nContent-Disposition: attachment; filename=\"notes.txt\"\r\n"
+                  . "Content-Transfer-Encoding: base64\r\n\r\nSGVsbG8gd29ybGQ=\r\n--m--\r\n",
+        ),
+        '', 'base64 text/plain attachment stays accepted by filter_art');
+
+    is($filter_mime->(
+            mid => '<mime-text-patch@example.invalid>',
+            content_type => 'multipart/mixed; boundary="m"',
+            body => "--m\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\nSGVsbG8gd29ybGQ=\r\n"
+                  . "--m\r\nContent-Type: text/x-patch; name=\"fix.patch\"\r\nContent-Disposition: attachment; filename=\"fix.patch\"\r\n"
+                  . "Content-Transfer-Encoding: 7bit\r\n\r\n--- a/file\r\n+++ b/file\r\n--m--\r\n",
+        ),
+        '', 'base64 text/plain body with 7bit text/x-patch attachment stays accepted by filter_art');
+
+    # M1: non-standard Content-Type (outside text/*, message/*, multipart/*)
+    # with attachment disposition and base64 encoding must still be rejected.
+    like($filter_mime->(
+            mid => '<mime-nonstd-ct@example.invalid>',
+            content_type => 'multipart/mixed; boundary="m"',
+            body => "--m\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nSee attachment.\r\n"
+                  . "--m\r\nContent-Type: binary/octet-stream; name=\"x.bin\"\r\n"
+                  . "Content-Disposition: attachment; filename=\"x.bin\"\r\n"
+                  . "Content-Transfer-Encoding: base64\r\n\r\n"
+                  . ("QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\r\n" x 3)
+                  . "--m--\r\n",
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'base64 attachment with non-standard Content-Type (binary/octet-stream) is rejected as CF-BINARY-MIME');
+
+    # M2: attachment whose delimiter falls in the binary_scan_body() gap while
+    # its omitted-Content-Type headers lie in the tail must still be detected.
+    {
+        local $config{binary_scan_bytes} = 2048;
+        local $config{binary_scan_tail_bytes} = 1024;
+        my $pad_line = ('A' x 70) . "\r\n";
+        my $pad_text = "--m\r\nContent-Type: text/plain\r\n\r\n" . ($pad_line x 35);
+        my $att_part = "Content-Disposition: attachment; filename=\"x.exe\"\r\n"
+            . "Content-Transfer-Encoding: base64\r\n\r\n"
+            . ("QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\r\n" x 3)
+            . "--m--\r\n";
+        my $epilogue = ('B' x (1024 - length($att_part) - 2)) . "\r\n";
+        like($filter_mime->(
+                mid => '<mime-scan-gap@example.invalid>',
+                content_type => 'multipart/mixed; boundary="m"',
+                body => $pad_text . "\r\n--m\r\n" . $att_part . $epilogue,
+            ),
+            qr/^\[CF-BINARY-MIME\]/,
+            'omitted-Content-Type attachment in scan tail after gap-omitted delimiter is rejected as CF-BINARY-MIME');
+        is($state{file_extension}, 'exe',
+            'filename extension is extracted for scan-tail attachment');
+
+        my $ctrl_line = ('B' x 70) . "\r\n";
+        is($filter_mime->(
+                mid => '<mime-scan-gap-ctrl@example.invalid>',
+                content_type => 'multipart/mixed; boundary="m"',
+                body => $pad_text . "\r\n--m--\r\n" . ($ctrl_line x 16),
+            ),
+            '', 'large multipart text article without tail attachment headers is accepted');
+
+        # N1: scan-gap tail path must also reject non-standard Content-Type attachments.
+        my $nonstd_att = "Content-Type: binary/octet-stream; name=\"x.bin\"\r\n"
+            . "Content-Disposition: attachment; filename=\"x.bin\"\r\n"
+            . "Content-Transfer-Encoding: base64\r\n\r\n"
+            . ("QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\r\n" x 3)
+            . "--m--\r\n";
+        my $nonstd_epilogue = ('B' x (1024 - length($nonstd_att) - 2)) . "\r\n";
+        like($filter_mime->(
+                mid => '<mime-scan-gap-nonstd@example.invalid>',
+                content_type => 'multipart/mixed; boundary="m"',
+                body => $pad_text . "\r\n--m\r\n" . $nonstd_att . $nonstd_epilogue,
+            ),
+            qr/^\[CF-BINARY-MIME\]/,
+            'non-standard Content-Type attachment in scan tail after gap-omitted delimiter is rejected as CF-BINARY-MIME');
+    }
+
+    # M3: x-boundary parameter must not shadow the real boundary parameter.
+    is($filter_mime->(
+            mid => '<mime-xboundary-decoy@example.invalid>',
+            content_type => 'multipart/mixed; x-boundary="decoy"; boundary="real"',
+            body => "--real\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\nSGVsbG8gd29ybGQ=\r\n"
+                  . "--real\r\nContent-Type: text/x-patch; name=\"fix.patch\"\r\nContent-Disposition: attachment; filename=\"fix.patch\"\r\n"
+                  . "Content-Transfer-Encoding: 7bit\r\n\r\n--- a/file\r\n+++ b/file\r\n--real--\r\n",
+        ),
+        '', 'x-boundary parameter decoy does not shadow real boundary parameter');
+
+    # T2: quoted-pair in quoted boundary parameter is unescaped before splitting.
+    is($filter_mime->(
+            mid => '<mime-quoted-pair-boundary@example.invalid>',
+            content_type => 'multipart/mixed; boundary="a\\+b"',
+            body => "--a+b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\nSGVsbG8gd29ybGQ=\r\n"
+                  . "--a+b\r\nContent-Type: text/x-patch; name=\"fix.patch\"\r\nContent-Disposition: attachment; filename=\"fix.patch\"\r\n"
+                  . "Content-Transfer-Encoding: 7bit\r\n\r\n--- a/file\r\n+++ b/file\r\n--a+b--\r\n",
+        ),
+        '', 'quoted-pair in MIME boundary parameter is unescaped before splitting');
+
+    # N3: boundary= inside an earlier parameter's quoted value must not be selected.
+    like($filter_mime->(
+            mid => '<mime-quoted-decoy-boundary@example.invalid>',
+            content_type => 'multipart/mixed; name="note; boundary=decoy"; boundary=real',
+            body => "--real\r\nContent-Type: text/plain\r\n\r\nIntro.\r\n--decoy\r\nContent-Type: text/plain\r\n\r\nDecoy body.\r\n"
+                  . "--real\r\nContent-Type: binary/octet-stream; name=\"x.bin\"\r\n"
+                  . "Content-Disposition: attachment; filename=\"x.bin\"\r\n"
+                  . "Content-Transfer-Encoding: base64\r\n\r\n"
+                  . ("QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\r\n" x 3)
+                  . "--real--\r\n",
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'quoted boundary= decoy inside earlier parameter does not hide real attachment');
+
+    is($filter_mime->(
+            mid => '<mime-quoted-decoy-ctrl@example.invalid>',
+            content_type => 'multipart/mixed; name="note; boundary=decoy"; boundary=real',
+            body => "--real\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\nSGVsbG8gd29ybGQ=\r\n"
+                  . "--real\r\nContent-Type: text/x-patch; name=\"fix.patch\"\r\nContent-Disposition: attachment; filename=\"fix.patch\"\r\n"
+                  . "Content-Transfer-Encoding: 7bit\r\n\r\n--- a/file\r\n+++ b/file\r\n--real--\r\n",
+        ),
+        '', 'quoted boundary= decoy inside earlier parameter still allows text attachment control');
+}
 
 done_testing();

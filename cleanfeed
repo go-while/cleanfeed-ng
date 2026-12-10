@@ -2512,13 +2512,91 @@ sub mime_binary_type {
     }
 
     # Some broken posters omit Content-Type on an attachment part.
-    if ($scan =~ /(?:\A|\r?\n)Content-Disposition:\s*attachment\b[^\r\n]*(?:\r?\n[ \t]+[^\r\n]+)*\r?\n/ig) {
-        my $block = $&;
-        if ($block =~ /\bfilename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i) {
-            set_binary_extension(defined $1 ? $1 : $2);
+    if ($scan =~ /(?:\A|\r?\n)Content-Disposition:[ \t]*(?:\r?\n[ \t]+)*attachment\b/i) {
+        my $fallback_attachment = sub {
+            my ($text) = @_;
+            return 0 unless defined $text
+                and $text =~ /(?:\A|\r?\n)Content-Disposition:[ \t]*(?:\r?\n[ \t]+)*attachment\b([^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*)/i;
+            my $cd_tail = $1;
+            return 0 unless $text =~ /(?:\A|\r?\n)Content-Transfer-Encoding:[ \t]*(?:\r?\n[ \t]+)*(?:base64|binary)[ \t]*\r?(?:\n|\z)/i;
+            if ($cd_tail =~ /\bfilename\s*=\s*(?:"([^"]+)"|([^";\s]+))/i) {
+                set_binary_extension(defined $1 ? $1 : $2);
+            }
+            return 'MIME attachment';
+        };
+        my $part_is_attachment = sub {
+            my ($hdr_block) = @_;
+            return 0 unless defined $hdr_block;
+            $hdr_block =~ s/\r?\n[ \t]+/ /g;
+            if ($hdr_block =~ /(?:\A|\r?\n)Content-Type:[ \t]*([^\s\r\n][^\r\n]*)/i) {
+                return 0 if $1 =~ m{^(?:text|message|multipart)/}i;
+            }
+            return 0 unless $hdr_block =~ /(?:\A|\r?\n)Content-Disposition:[ \t]*attachment\b([^\r\n]*)/i;
+            my $cd_tail = $1;
+            return 0 unless $hdr_block =~ /(?:\A|\r?\n)Content-Transfer-Encoding:[ \t]*(?:base64|binary)[ \t]*\r?(?:\n|\z)/i;
+            if ($cd_tail =~ /\bfilename\s*=\s*(?:"([^"]+)"|([^";\s]+))/i) {
+                set_binary_extension(defined $1 ? $1 : $2);
+            }
+            return 'MIME attachment';
+        };
+        my $boundary;
+        if ($top_ct =~ m{\A\s*multipart/[^\s;]+}igc) {
+            while ($top_ct =~ m{\G\s*;\s*([^\s=;]+)\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^";\s]+))}gc) {
+                my ($pname, $qval, $tval) = (lc($1), $2, $3);
+                if ($pname eq 'boundary') {
+                    if (defined $qval) {
+                        $boundary = $qval;
+                        $boundary =~ s/\\(.)/$1/g;
+                    } else {
+                        $boundary = $tval;
+                    }
+                    last;
+                }
+            }
         }
-        return 'MIME attachment'
-            if $scan =~ /(?:\A|\r?\n)Content-Transfer-Encoding:\s*(?:base64|binary)\s*$/im;
+        if (defined $boundary
+            and length $boundary
+            and $scan =~ /(?:\A|\r?\n)--\Q$boundary\E[ \t]*(?:\r?\n|\z)/) {
+            my @chunks = split /((?:\A|\r?\n)--\Q$boundary\E(?:--)?[ \t]*(?=\r?\n|\z))/, $scan;
+            for (my $i = 1; $i < @chunks; $i += 2) {
+                last if $chunks[$i] =~ /--\Q$boundary\E--[ \t]*\z/;
+                last if $i + 1 > $#chunks;
+                my $part = $chunks[$i + 1];
+                next unless defined $part and $part =~ s/\A\r?\n//;
+                next if $part =~ /\A\r?\n/;
+                my ($part_hdr, $part_body) = split /\r?\n\r?\n/, $part, 2;
+                next unless defined $part_hdr;
+                (my $unfolded = $part_hdr) =~ s/\r?\n[ \t]+/ /g;
+                if ($unfolded =~ /(?:\A|\r?\n)Content-Type:[ \t]*([^\s\r\n][^\r\n]*)/i
+                    and $1 =~ m{^multipart/}i) {
+                    my $nested = $fallback_attachment->($part_body);
+                    return $nested if $nested;
+                    next;
+                }
+                my $hit = $part_is_attachment->($unfolded);
+                return $hit if $hit;
+            }
+            # When binary_scan_body() omitted the middle of a large body, an
+            # attachment's delimiter can lie in the gap while its headers lie
+            # in the tail before the next delimiter.
+            my $raw = defined $hdr{__BODY__} ? $hdr{__BODY__} : '';
+            my $head_bytes = $config{binary_scan_bytes} || 262144;
+            my $tail_bytes = $config{binary_scan_tail_bytes} || 16384;
+            if (length($raw) > $head_bytes + $tail_bytes) {
+                my $tail = substr($raw, -$tail_bytes);
+                my ($before_delim) = split /(?:\A|\r?\n)--\Q$boundary\E(?:--)?[ \t]*(?:\r?\n|\z)/, $tail, 2;
+                if (defined $before_delim
+                    and $before_delim =~ /(?:\A|\r?\n)Content-Disposition:[ \t]*(?:\r?\n[ \t]+)*attachment\b/i) {
+                    for my $block (split /\r?\n\r?\n/, $before_delim) {
+                        my $hit = $part_is_attachment->($block);
+                        return $hit if $hit;
+                    }
+                }
+            }
+        } else {
+            my $hit = $fallback_attachment->($scan);
+            return $hit if $hit;
+        }
     }
 
     return 0;
