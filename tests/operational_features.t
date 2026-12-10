@@ -2,7 +2,7 @@
 use strict; use warnings; use Test::More; use FindBin; use File::Temp qw(tempdir);
 BEGIN { $ENV{CLEANFEED_CONFIG_DIR}=''; package INN; sub syslog{1} sub newsgroup{''} sub addhist{1} sub cancel{1} sub filesfor{''} sub head{''} }
 package main;
-our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size,$Trusted_From_RE,$Bad_Body,$Bad_Body_RE,$MD5history,$Runtime_Banner_Logged,$Last_Trim,$Last_Stats,%policy_rule_count,$Suphistory);
+our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size,$Trusted_From_RE,$Bad_Body,$Bad_Body_RE,$MD5history,$Runtime_Banner_Logged,$Last_Trim,$Last_Stats,%policy_rule_count,$Suphistory,$score);
 do "$FindBin::Bin/../cleanfeed" or die "$@ $!";
 
 is(reject_code('binary.yenc'),'CF-BINARY-YENC','stable yEnc code');
@@ -517,6 +517,59 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
         'third supersedes alternating numbered pool hostnames exceeds max 2');
     is($Suphistory->value('dsl.pool.example.invalid'), 3,
         'numbered pool hostnames aggregate onto one stripped pool key');
+}
+
+# Missing '|' separators in $drugs and $one_point_words previously glued
+# nizoral+sildenafil and torture+suduc(?:e|tress); each word must score alone.
+{
+    get_config();
+    $config{statfile} = '';
+    $config{html_statfile} = '';
+    $config{metrics_status_file} = '';
+    $config{metrics_csv_file} = '';
+    $config{debug_batch_directory} = '';
+    $config{policy_enabled} = 0;
+    $config{long_line_mode} = 'off';
+    $config{malformed_encoding_check} = 0;
+    $config{binary_byte_profile_enabled} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{block_late_cancels} = 0;
+    $config{do_md5} = 0;
+    $config{do_phl} = 0;
+    $config{do_phn} = 0;
+    $config{do_phr} = 0;
+    $config{do_fsl} = 0;
+    $config{do_scoring_filter} = 1;
+    $config{aggressive} = 1;
+    $config{timer_info} = 0;
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+
+    my @cases = (
+        ['nizoral',    qr/!!Sub2Pt\(nizoral\)/],
+        ['sildenafil', qr/!!Sub2Pt\(sildenafil\)/],
+        ['torture',    qr/!Sub1Pt\(torture\)/],
+        ['suduce',     qr/!Sub1Pt\(suduce\)/],
+    );
+    my $n = 0;
+    for my $case (@cases) {
+        my ($word, $expected) = @$case;
+        $n++;
+        %hdr = (
+            From => 'poster@example.invalid',
+            Subject => "Discuss $word here",
+            Newsgroups => 'comp.misc',
+            'Message-ID' => "<wl-$n\@example.invalid>",
+            Path => 'peer.example!not-for-mail',
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding' => '8bit',
+            __BODY__ => "Ordinary body text.\r\n",
+            __LINES__ => 1,
+        );
+        filter_art();
+        like($score || '', $expected, "scoring wordlist matches '$word' on its own");
+    }
 }
 
 done_testing();
