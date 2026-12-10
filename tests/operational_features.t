@@ -2,7 +2,7 @@
 use strict; use warnings; use Test::More; use FindBin; use File::Temp qw(tempdir);
 BEGIN { $ENV{CLEANFEED_CONFIG_DIR}=''; package INN; sub syslog{1} sub newsgroup{''} sub addhist{1} sub cancel{1} sub filesfor{''} sub head{''} }
 package main;
-our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size);
+our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size,$Bad_URL,$Bad_URL_RE,$Bad_URL_Central,$Bad_URL_Central_RE,$score,$HTTP,$Runtime_Banner_Logged,$Last_Trim,$Last_Stats);
 do "$FindBin::Bin/../cleanfeed" or die "$@ $!";
 
 is(reject_code('binary.yenc'),'CF-BINARY-YENC','stable yEnc code');
@@ -223,5 +223,104 @@ $config{group_class_cache_entries}=8192;
 clear_group_class_cache();
 group_classification('x' x 256);
 is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached');
+
+# bad_url and bad_url_central must gate on the external_regex_body() window
+# (default 64 KiB) rather than the shorter 16 KiB $body preview.
+{
+    get_config();
+    $config{statfile} = '';
+    $config{html_statfile} = '';
+    $config{metrics_status_file} = '';
+    $config{metrics_csv_file} = '';
+    $config{debug_batch_directory} = '';
+    $config{policy_enabled} = 0;
+    $config{long_line_mode} = 'off';
+    $config{malformed_encoding_check} = 0;
+    $config{binary_byte_profile_enabled} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{block_late_cancels} = 0;
+    $config{do_md5} = 0;
+    $config{do_phl} = 0;
+    $config{do_phn} = 0;
+    $config{do_phr} = 0;
+    $config{do_fsl} = 0;
+    $config{do_scoring_filter} = 1;
+    $config{bad_url_score} = 5;
+    $config{body_preview_bytes} = 16384;
+    $config{external_regex_body_bytes} = 65536;
+    $config{timer_info} = 0;
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+
+    my $late_url_body = ("Ordinary discussion text line for padding.\r\n" x 460)
+        . "Visit https://spam-late.example/offer today.\r\n";
+
+    {
+        local $Bad_URL = 'spam-late\.example';
+        local $Bad_URL_RE = qr/$HTTP\S*(spam-late\.example)/i;
+        local $Bad_URL_Central = '';
+        local $Bad_URL_Central_RE = undef;
+
+        %hdr = (
+            From => 'poster@example.invalid',
+            Subject => 'Late URL scoring test',
+            Newsgroups => 'comp.misc',
+            'Message-ID' => '<late-url-1@example.invalid>',
+            Path => 'peer.example!not-for-mail',
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding' => '8bit',
+            __BODY__ => $late_url_body,
+            __LINES__ => 461,
+        );
+        filter_art();
+        like($score || '', qr/!!!!!bad_url\b/,
+            'bad_url score applies when banned URL appears past 16 KiB inside external_regex_body_bytes');
+    }
+
+    {
+        local $Bad_URL = '';
+        local $Bad_URL_RE = undef;
+        local $Bad_URL_Central = 'spam-late\.example';
+        local $Bad_URL_Central_RE = qr/$HTTP\S*(spam-late\.example)/i;
+
+        %hdr = (
+            From => 'poster@example.invalid',
+            Subject => 'Late central URL scoring test',
+            Newsgroups => 'comp.misc',
+            'Message-ID' => '<late-url-2@example.invalid>',
+            Path => 'peer.example!not-for-mail',
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding' => '8bit',
+            __BODY__ => $late_url_body,
+            __LINES__ => 461,
+        );
+        filter_art();
+        like($score || '', qr/!!!!!bad_url_cen\b/,
+            'bad_url_central score applies when banned URL appears past 16 KiB inside external_regex_body_bytes');
+    }
+
+    {
+        local $Bad_URL = '';
+        local $Bad_URL_RE = undef;
+        local $Bad_URL_Central = '';
+        local $Bad_URL_Central_RE = undef;
+
+        %hdr = (
+            From => 'poster@example.invalid',
+            Subject => 'No URL list cheap path test',
+            Newsgroups => 'comp.misc',
+            'Message-ID' => '<late-url-3@example.invalid>',
+            Path => 'peer.example!not-for-mail',
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding' => '8bit',
+            __BODY__ => $late_url_body,
+            __LINES__ => 461,
+        );
+        filter_art();
+        ok(!exists $state{external_regex_body},
+            'external_regex_body() is not built when no external URL/body lists are loaded');
+    }
+}
 
 done_testing();
