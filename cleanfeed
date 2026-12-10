@@ -1564,7 +1564,7 @@ sub filter_art {
             my ($canid, $canpath);
 
             $canid = $1 if $hdr{__BODY__} =~
-                /\n========= WAS CANCELLED BY =======:.*\nMessage-ID: (.*?)\n/s;
+                /\n========= WAS CANCELLED BY =======:.*\nMessage-ID: (.*?)\r?\n/s;
             return reject('Redundant REPOST (cache)')
                 if $canid and $MIDhistory->check($canid);
             return reject('Redundant REPOST (ID)')
@@ -1675,13 +1675,13 @@ sub filter_art {
                         [Ee][Xx][Ee]|
                         [Uu][Rr][Ll]
                     )
-                    $hws+                     # end of line
+                    $hws*\r?\n                # end of line
                     (?:
                         ^[ \t|>]*           # skip quoting marks, if any
                         (?>                 # disable backtracking
                         M[\x20-\x60]{60,61} # uuencoded line
                         )
-                        $hws*\n               # trailing spaces and end of line
+                        $hws*\r?\n             # trailing spaces and end of line
                     ){2,}?                  # 0 or > 2 lines
                 /mx;
 
@@ -2097,7 +2097,7 @@ sub filter_art {
 
             # only URL
             $score .= "!!!!!!OnlyURL"
-                if $state{lines} < 3 and $body =~ /^$hws*$url3\S*$hws*$/o;
+                if $state{lines} < 3 and $body =~ /^$hws*$url3\S*$hws*\r?$/o;
 
             if ($state{body_has_url}) {
                 if ($Bad_URL) {
@@ -2598,7 +2598,7 @@ sub is_binary {
     if ($state{lines} > $config{max_base64_lines}) {
         $state{b64lines} = 0;
         $state{b64lines}++
-            while $scan =~ /^$hws*[A-Za-z0-9+\/]{59,76}={0,2}$hws*$/gmo;
+            while $scan =~ /^$hws*[A-Za-z0-9+\/]{59,76}={0,2}$hws*\r?$/gmo;
         if ($state{b64lines} > $config{max_base64_lines}) {
             $state{cache_is_binary} = "Base64 ($state{b64lines} lines)";
             return $state{cache_is_binary};
