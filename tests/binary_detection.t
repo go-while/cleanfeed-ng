@@ -414,4 +414,115 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
         '', 'quoted boundary= decoy inside earlier parameter still allows text attachment control');
 }
 
+# Raw Base64 detection must count lines in wire-format (CRLF) bodies as well as
+# LF bodies.
+{
+    get_config();
+    $config{statfile} = '';
+    $config{html_statfile} = '';
+    $config{metrics_status_file} = '';
+    $config{metrics_csv_file} = '';
+    $config{debug_batch_directory} = '';
+    $config{policy_enabled} = 0;
+    $config{long_line_mode} = 'off';
+    $config{malformed_encoding_check} = 0;
+    $config{binary_byte_profile_enabled} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{block_late_cancels} = 0;
+    $config{block_binaries} = 1;
+    $config{block_all_binaries} = 0;
+    $config{max_base64_lines} = 10;
+    $config{do_md5} = 0;
+    $config{do_phl} = 0;
+    $config{do_phn} = 0;
+    $config{do_phr} = 0;
+    $config{do_fsl} = 0;
+    $config{do_scoring_filter} = 0;
+    $config{timer_info} = 0;
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+
+    my $b64_line = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ejAx';
+    my $b64_crlf = "$b64_line\r\n" x 25;
+    my $b64_lf   = "$b64_line\n" x 25;
+
+    like(classify(body => $b64_crlf), qr/^Base64 \(25 lines\)$/,
+        'raw Base64 with CRLF line endings is classified as Base64');
+    like(classify(body => $b64_lf), qr/^Base64 \(25 lines\)$/,
+        'raw Base64 with LF line endings is classified as Base64');
+
+    my $filter_raw_b64 = sub {
+        my ($mid, $art_body, %extra) = @_;
+        %hdr = (
+            From => 'poster@example.invalid',
+            Subject => 'Raw Base64 line ending check',
+            Newsgroups => 'comp.misc',
+            'Message-ID' => $mid,
+            Path => 'peer.example!not-for-mail',
+            __BODY__ => $art_body,
+            __LINES__ => ($art_body =~ tr/\n//),
+            %extra,
+        );
+        return filter_art();
+    };
+
+    # On 282bf3d without fix/cf-reason-codes, reject("Binary: misplaced binary")
+    # emits [CF-BINARY-MIME]; with fix/cf-reason-codes it emits [CF-BINARY-BASE64].
+    like($filter_raw_b64->('<raw-b64-crlf@example.invalid>', $b64_crlf),
+        qr/^\[CF-BINARY-(?:BASE64|MIME)\]/,
+        'raw Base64 CRLF body is rejected as a misplaced binary');
+    like($filter_raw_b64->('<raw-b64-lf@example.invalid>', $b64_lf),
+        qr/^\[CF-BINARY-(?:BASE64|MIME)\]/,
+        'raw Base64 LF body is rejected as a misplaced binary');
+
+    # Short uuencoded html/text/exe/url check must match both CRLF and LF bodies.
+    # policy_reason_key("UUencoded html") maps to html.article -> [CF-HTML-ARTICLE].
+    my $uu_line = 'M' . ('A' x 60);
+    my $uu_crlf = "begin 644 x.html\r\n" . ("$uu_line\r\n" x 3) . '`' . "\r\nend\r\n";
+    my $uu_lf   = "begin 644 x.html\n"   . ("$uu_line\n"   x 3) . '`' . "\nend\n";
+    like($filter_raw_b64->('<short-uu-crlf@example.invalid>', $uu_crlf),
+        qr/^\[CF-HTML-ARTICLE\]/,
+        'short uuencoded html with CRLF is rejected as CF-HTML-ARTICLE');
+    like($filter_raw_b64->('<short-uu-lf@example.invalid>', $uu_lf),
+        qr/^\[CF-HTML-ARTICLE\]/,
+        'short uuencoded html with LF is rejected as CF-HTML-ARTICLE');
+    is($filter_raw_b64->('<short-uu-ctrl@example.invalid>',
+            "This article mentions begin 644 notes.txt in a sentence.\r\nSecond line.\r\nThird line.\r\nFourth line.\r\n"),
+        '', 'sentence mentioning begin 644 notes.txt without uuencoded lines is accepted');
+
+    # OnlyURL scoring must apply to wire-format CRLF bodies as well as LF bodies.
+    $config{do_scoring_filter} = 1;
+    like($filter_raw_b64->('<onlyurl-crlf@example.invalid>',
+            "http://example.invalid/x\r\n", Subject => 'CHECK THIS LINK'),
+        qr/^\[CF-SCORING\]/,
+        'URL-only CRLF body applies OnlyURL score and rejects as CF-SCORING');
+    is($state{scoreval}, 8,
+        'URL-only CRLF body receives OnlyURL (+6) plus SubNoLC (+2)');
+    like($filter_raw_b64->('<onlyurl-lf@example.invalid>',
+            "http://example.invalid/x\n", Subject => 'CHECK THIS LINK'),
+        qr/^\[CF-SCORING\]/,
+        'URL-only LF body applies OnlyURL score and rejects as CF-SCORING');
+    is($state{scoreval}, 10,
+        'URL-only LF body receives OnlyURL (+6) plus SubNoLC (+2) plus MalfLines (+2)');
+    is($filter_raw_b64->('<onlyurl-ctrl@example.invalid>',
+            "See http://example.invalid/x for details.\r\n", Subject => 'CHECK THIS LINK'),
+        '', 'non-URL-only CRLF body does not receive OnlyURL score');
+
+    # R1: Redundant REPOST (ID) check must strip CR from Message-ID lines in CRLF bodies.
+    $config{do_scoring_filter} = 0;
+    my $repost_crlf = "Repost notice.\r\n========= WAS CANCELLED BY =======:\r\n"
+        . "Message-ID: <cancel.0123456789AB.abcdefgh\@abcdefgh.com>\r\n";
+    my $repost_lf = "Repost notice.\n========= WAS CANCELLED BY =======:\n"
+        . "Message-ID: <cancel.0123456789AB.abcdefgh\@abcdefgh.com>\n";
+    like($filter_raw_b64->('<repost-crlf@example.invalid>', $repost_crlf,
+            Subject => 'REPOST: x', Path => 'peer.example!resurrector!not-for-mail'),
+        qr/^\[CF-REPOST-MESSAGE-ID\]/,
+        'redundant REPOST (ID) with CRLF body is rejected as CF-REPOST-MESSAGE-ID');
+    like($filter_raw_b64->('<repost-lf@example.invalid>', $repost_lf,
+            Subject => 'REPOST: x', Path => 'peer.example!resurrector!not-for-mail'),
+        qr/^\[CF-REPOST-MESSAGE-ID\]/,
+        'redundant REPOST (ID) with LF body is rejected as CF-REPOST-MESSAGE-ID');
+}
+
 done_testing();
