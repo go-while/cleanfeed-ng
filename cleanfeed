@@ -3532,7 +3532,9 @@ sub header_line_exceeds_limit {
     # INN normally gives unfolded header values, but local hooks and unusual
     # articles can still contain embedded newlines.  Inspect each value directly
     # instead of joining the entire header hash into a temporary large scalar.
-    for my $value (values %hdr) {
+    for my $key (keys %hdr) {
+        next if $key =~ /\A__.*__\z/;
+        my $value = $hdr{$key};
         next if !defined($value);
         return 1 if line_exceeds_limit($value, $limit);
     }
