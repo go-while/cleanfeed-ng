@@ -648,7 +648,7 @@ $sex = 'sex|xxx|fuck';
 $free = 'free(?!dom|bsd|ppp|xp)';
 $pics = 'pi(?:c|x)';
 $drugs = 'ativan|carisoprodol|caverta|\bcialis|diazepam|kamagra|levitra|nizoral'.
-         'sildenafil|tadalafil|valium|viagra|vicodin|xanax';
+         '|sildenafil|tadalafil|valium|viagra|vicodin|xanax';
 # US Phone 800-123-1234  UK Phone 09096-400141
 $phone = '\b[89]\d{2}[\.\s\-_*\)]*\d{2,3}[\.\s\-_*]*\d{4}\b'.
          '|[\s\-_*0][89]\d{2,3}[\s\-_*]+\d{6}';
@@ -680,7 +680,7 @@ $one_point_words = "pre.?teen|\bteen|\bsex|credit|amateur|horne?y".
     '|orgy|erotic|porn|fetish|whore|nympho|sucking|password|membership'.
     '|make.money|fast.cash|orgasm|incest|extreme\b|raunchy|panties|bang'.
     '|taboo|muff\b|(?:young|cute|school).?girl|nasty|torture'.
-    'suduc(?:e|tress)|cuckold|wicked|unlimited|masterbat';
+    '|suduc(?:e|tress)|cuckold|wicked|unlimited|masterbat';
 $two_point_words = "$drugs".
     '|fuck|sluts|puss(?:y|ies)|\bcum|(?:hidden|live|free|dorm|spy).?cam'.
     '|le[sz]b(?:ian|o)|\btits?\b|dick(?!.?berg)|blow.?job|cock|clit'.
