@@ -1810,7 +1810,7 @@ sub filter_art {
                 if $hdr{__BODY__}
                     =~ /\n---[\r\n]+[A-Z][a-z \t]{120,}\.?[\r\n]+/;
             return reject('Angle-bracket bot', 'Bot signature')
-                if $hdr{__BODY__} =~ /[\r<=>]+\r[\r<=>]+$/m;
+                if $hdr{__BODY__} =~ /(?<![\r<=>])(?=(?>[\r<=>]+)$)[\r<=>]+\r[\r<=>]/m;
         }
 
         if (defined &local_filter_bot) {
