@@ -1,0 +1,22 @@
+Path: peer.example!not-for-mail
+From: Hostile Poster <hostile@example.invalid>
+Newsgroups: comp.misc
+Subject: Folded Content-Disposition attachment without Content-Type
+Message-ID: @MSGID@
+Date: @DATE@
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mixFoldCD"
+
+--mixFoldCD
+Content-Type: text/plain
+
+See attached file.
+
+--mixFoldCD
+Content-Disposition:
+ attachment; filename="evil.bin"
+Content-Transfer-Encoding: base64
+
+QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=
+
+--mixFoldCD--

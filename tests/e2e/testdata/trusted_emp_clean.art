@@ -1,0 +1,12 @@
+Path: peer.example!not-for-mail
+From: Trusted Poster <trusted@example.invalid>
+Newsgroups: comp.misc
+Subject: Trusted duplicate with clean body
+Message-ID: @MSGID@
+Date: @DATE@
+Content-Type: text/plain; charset=UTF-8
+
+Line one of a clean duplicate article body.
+Line two has ordinary discussion content only.
+Line three of the clean duplicate body.
+Line four of the clean duplicate body.

@@ -1,0 +1,29 @@
+Path: peer.example!not-for-mail
+From: PGP Signer <signer@example.invalid>
+Newsgroups: comp.misc
+Subject: PGP/MIME signed discussion post
+Message-ID: @MSGID@
+Date: @DATE@
+MIME-Version: 1.0
+Content-Type: multipart/signed; boundary="nextPartPGP1";
+ micalg="pgp-sha384"; protocol="application/pgp-signature"
+
+--nextPartPGP1
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Hello from a PGP/MIME signed text post.
+
+--nextPartPGP1
+Content-Type: application/pgp-signature; name="signature.asc"
+Content-Description: This is a digitally signed message part.
+Content-Disposition: attachment; filename="signature.asc"
+Content-Transfer-Encoding: 7bit
+
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQQxTestSignaturePayloadOnlyForE2E
+=AbCd
+-----END PGP SIGNATURE-----
+
+--nextPartPGP1--

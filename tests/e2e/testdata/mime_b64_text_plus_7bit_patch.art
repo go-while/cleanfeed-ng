@@ -1,0 +1,27 @@
+Path: peer.example!not-for-mail
+From: Patch Author <patcher@example.invalid>
+Newsgroups: comp.misc
+Subject: Patch attached alongside UTF-8 base64 body
+Message-ID: @MSGID@
+Date: @DATE@
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mixPatch1"
+
+--mixPatch1
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: base64
+
+SGVsbG8gd29ybGQsIHBsZWFzZSBzZWUgdGhlIGF0dGFjaGVkIHBhdGNoLgo=
+
+--mixPatch1
+Content-Type: text/x-patch; name="fix.patch"
+Content-Disposition: attachment; filename="fix.patch"
+Content-Transfer-Encoding: 7bit
+
+--- a/example.c
++++ b/example.c
+@@ -1 +1 @@
+-return 0;
++return 1;
+
+--mixPatch1--

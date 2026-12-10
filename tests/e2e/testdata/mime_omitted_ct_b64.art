@@ -1,0 +1,21 @@
+Path: peer.example!not-for-mail
+From: Binary Poster <binposter@example.invalid>
+Newsgroups: comp.misc
+Subject: Attachment part without Content-Type
+Message-ID: @MSGID@
+Date: @DATE@
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mixNoCT1"
+
+--mixNoCT1
+Content-Type: text/plain
+
+See attached file.
+
+--mixNoCT1
+Content-Disposition: attachment; filename="payload.bin"
+Content-Transfer-Encoding: base64
+
+QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=
+
+--mixNoCT1--
