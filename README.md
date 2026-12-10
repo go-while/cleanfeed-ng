@@ -8,7 +8,7 @@
 ![Release](https://img.shields.io/github/v/release/infybofh/cleanfeed-ng)
 [![License: Artistic 1.0](https://img.shields.io/badge/License-Artistic%201.0-blue.svg)](LICENSE)
 ![Issues](https://img.shields.io/github/issues/infybofh/cleanfeed-ng)
-![Perl](https://img.shields.io/badge/Perl-5.38+-blue)
+![Perl](https://img.shields.io/badge/Perl-5.26+-blue)
 ![INN](https://img.shields.io/badge/INN-2.*-green)
 </p>
 
@@ -17,11 +17,11 @@
 `cleanfeed-ng` is a maintained, lightweight continuation of the historical Cleanfeed filter for the Perl filtering interface of INN `innd`. It is designed for server-to-server Usenet transit filtering, with particular attention to predictable behaviour, low overhead, safe configuration changes, and useful diagnostics.
 
 > **Current release:** `2026.10.1` — first October 2026 CalVer release.  Available from the project Releases page once published.  
-> **Runtime:** Perl 5.38 or newer; Ubuntu 24.04 LTS is the minimum supported platform baseline.
+> **Runtime:** Perl 5.26 or newer.
 
 > [!IMPORTANT]
 > cleanfeed-ng requires the Perl interpreter **embedded in `innd`** to be
-> version 5.38 or newer. The one-time runtime banner reports the actual embedded
+> version 5.26 or newer. The one-time runtime banner reports the actual embedded
 > version as `perl=v...`. Changing `/usr/bin/perl` or `update-alternatives` does
 > not replace the interpreter already loaded by a running `innd`; restart INN
 > completely after any Perl or libperl change.
@@ -168,11 +168,11 @@ may overwrite that local modification.
 ## Perl version and failed-load diagnostics
 
 cleanfeed-ng performs a bootstrap check before normal initialization. If the
-Perl interpreter used by `innd` is older than 5.38, loading is aborted and an
+Perl interpreter used by `innd` is older than 5.26, loading is aborted and an
 explicit message is sent to the INN error log, for example:
 
 ```text
-filter: cleanfeed-ng fatal: Perl 5.38.0 or newer is required; the running interpreter is v5.34.0; filter not loaded
+filter: cleanfeed-ng fatal: Perl 5.26.0 or newer is required; the running interpreter is v5.24.1; filter not loaded
 ```
 
 Check `news.err`, the system journal, and the general system log after a failed

@@ -134,7 +134,7 @@ ensure_mid_history();
     local $/;
     my $text = <$in>;
     close $in;
-    my $old_guard = 'if ($] < 5.038) {';
+    my $old_guard = 'if ($] < 5.026) {';
     my $new_guard = 'if ($] < 99.999) {';
     my $guard_pos = index($text, $old_guard);
     die 'Cannot locate bootstrap version guard in temporary source'
@@ -148,7 +148,7 @@ ensure_mid_history();
     my $output = qx{$^X "$copy" 2>&1};
     my $exit = $?;
     isnt($exit, 0, 'unsupported-Perl bootstrap guard aborts loading');
-    like($output, qr/Perl 5\.38\.0 or newer is required/,
+    like($output, qr/Perl 5\.26\.0 or newer is required/,
         'unsupported-Perl bootstrap guard reports the required version');
     like($output, qr/filter not loaded/,
         'unsupported-Perl bootstrap guard clearly reports filter refusal');
