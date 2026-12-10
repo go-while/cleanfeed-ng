@@ -1519,7 +1519,7 @@ sub filter_art {
     };
 
     # checks common to all article types #####################################
-    return reject("Bad host ($state{posting_host})", 'Bad site')
+    return reject("Bad host ($state{posting_host})", 'Bad site', 'site.host')
         if exists $Bad_Hosts{$state{posting_host}}
         or exists $Bad_Hosts_Central{$state{posting_host}};
 
@@ -1733,7 +1733,8 @@ sub filter_art {
         if ($config{block_binaries} or $config{block_all_binaries}) {
             unless ($config{binaries_in_mod_groups} and $gr{allmod}) {
                 # We're only interested in binaries
-                if (is_binary()) {
+                if (my $binary_type = is_binary()) {
+                    my $binary_rule = binary_rule_for_type($binary_type);
                     my $binary_bypassed = 0;
                     # Is the binary an image?
                     if ($config{image_extensions}
@@ -1750,7 +1751,8 @@ sub filter_art {
                         # gr{binary} is true when distro matches bin_allowed
                     } else {
                         if (not $gr{binary}) {
-                            my $rej = reject("Binary: misplaced binary");
+                            my $rej = reject("Binary: misplaced binary",
+                                undef, $binary_rule);
                             return $rej if defined $rej and $rej ne '';
                             $binary_bypassed = 1;
                         };
@@ -1758,7 +1760,7 @@ sub filter_art {
                     # If configured to reject all binary, we do it last so
                     # misplaced stuff is still highlighted.
                     if ($config{block_all_binaries} and not $binary_bypassed) {
-                        my $rej = reject("Binary Payload");
+                        my $rej = reject("Binary Payload", undef, $binary_rule);
                         return $rej if defined $rej and $rej ne '';
                     }
                 }; # End of is_binary
@@ -2696,6 +2698,17 @@ sub mime_binary_type {
     }
 
     return 0;
+}
+
+# Map is_binary() classification labels to stable binary.* rule names.
+sub binary_rule_for_type {
+    my ($type) = @_;
+    $type = lc($type || '');
+    return 'binary.mime'     if $type =~ /^mime\b/;
+    return 'binary.yenc'     if $type =~ /^(?:malformed )?yenc\b/;
+    return 'binary.uuencode' if $type =~ /^uuenc/;
+    return 'binary.base64'   if $type =~ /^base64\b/;
+    return 'binary.mime';
 }
 
 # Return true if the article is a binary, false otherwise.

@@ -2,7 +2,7 @@
 use strict; use warnings; use Test::More; use FindBin; use File::Temp qw(tempdir);
 BEGIN { $ENV{CLEANFEED_CONFIG_DIR}=''; package INN; sub syslog{1} sub newsgroup{''} sub addhist{1} sub cancel{1} sub filesfor{''} sub head{''} }
 package main;
-our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size,$Trusted_From_RE,$Bad_Body,$Bad_Body_RE,$MD5history,$Runtime_Banner_Logged,$Last_Trim,$Last_Stats,%policy_rule_count,$Suphistory,$score,$Bad_URL,$Bad_URL_RE,$Bad_URL_Central,$Bad_URL_Central_RE,$HTTP);
+our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size,$Trusted_From_RE,$Bad_Body,$Bad_Body_RE,$MD5history,$Runtime_Banner_Logged,$Last_Trim,$Last_Stats,%policy_rule_count,$Suphistory,$score,$Bad_URL,$Bad_URL_RE,$Bad_URL_Central,$Bad_URL_Central_RE,$HTTP,%Bad_Hosts);
 do "$FindBin::Bin/../cleanfeed" or die "$@ $!";
 
 is(reject_code('binary.yenc'),'CF-BINARY-YENC','stable yEnc code');
@@ -835,6 +835,123 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
     %hdr = (%base, From => '', 'Message-ID' => '<from-empty@example.invalid>');
     like(filter_art(), qr/^\[CF-HEADER-INVALID\]/,
         'empty From is still rejected as malformed');
+}
+
+# Bad_Hosts and misplaced/blocked binaries must emit their specific stable
+# CF-* reason codes rather than collapsing into CF-BAD-PATH or CF-BINARY-MIME.
+{
+    get_config();
+    $config{statfile} = '';
+    $config{html_statfile} = '';
+    $config{metrics_status_file} = '';
+    $config{metrics_csv_file} = '';
+    $config{debug_batch_directory} = '';
+    $config{policy_enabled} = 0;
+    $config{long_line_mode} = 'off';
+    $config{malformed_encoding_check} = 0;
+    $config{binary_byte_profile_enabled} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{block_late_cancels} = 0;
+    $config{block_binaries} = 1;
+    $config{block_all_binaries} = 0;
+    $config{max_base64_lines} = 10;
+    $config{do_md5} = 0;
+    $config{do_phl} = 0;
+    $config{do_phn} = 0;
+    $config{do_phr} = 0;
+    $config{do_fsl} = 0;
+    $config{do_scoring_filter} = 0;
+    $config{timer_info} = 0;
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+
+    my $make_art = sub {
+        my (%a) = @_;
+        my $art_body = defined $a{body} ? $a{body} : "Ordinary body.\n";
+        %hdr = (
+            From => 'poster@example.invalid',
+            Subject => 'Reason code check',
+            Newsgroups => ($a{groups} || 'comp.misc'),
+            'Message-ID' => ($a{mid} || '<rc-check@example.invalid>'),
+            Path => 'peer.example!not-for-mail',
+            'NNTP-Posting-Host' => ($a{host} || '192.0.2.50'),
+            'Content-Type' => (exists $a{ct} ? $a{ct} : 'text/plain; charset=UTF-8'),
+            'Content-Transfer-Encoding' => (exists $a{cte} ? $a{cte} : '8bit'),
+            __BODY__ => $art_body,
+            __LINES__ => ($art_body =~ tr/\n//),
+        );
+        return filter_art();
+    };
+
+    {
+        local %Bad_Hosts = ('bad-host.example' => 1);
+        like($make_art->(host => 'bad-host.example', mid => '<rc-host@example.invalid>'),
+            qr/^\[CF-BAD-HOST\]/,
+            'Bad_Hosts reject uses explicit site.host / CF-BAD-HOST code');
+    }
+
+    like($make_art->(
+            mid => '<rc-yenc@example.invalid>',
+            body => "=ybegin line=128 size=4 name=payload.bin\nabcd\n=yend size=4\n",
+        ),
+        qr/^\[CF-BINARY-YENC\]/,
+        'misplaced yEnc article rejects with CF-BINARY-YENC');
+
+    my $uu_line = 'M' . ('A' x 60) . "\n";
+    like($make_art->(
+            mid => '<rc-uu@example.invalid>',
+            body => "begin 644 payload.bin\n" . ($uu_line x 4) . "end\n",
+        ),
+        qr/^\[CF-BINARY-UUENCODE\]/,
+        'misplaced uuencoded article rejects with CF-BINARY-UUENCODE');
+
+    like($make_art->(
+            mid => '<rc-b64@example.invalid>',
+            ct => '',
+            cte => '',
+            body => ("QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ejAx\n" x 15),
+        ),
+        qr/^\[CF-BINARY-BASE64\]/,
+        'misplaced raw Base64 article rejects with CF-BINARY-BASE64');
+
+    like($make_art->(
+            mid => '<rc-mime@example.invalid>',
+            ct => 'application/zip; name="payload.zip"',
+            cte => 'base64',
+            body => "QUJDRA==\n",
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'misplaced MIME binary article rejects with CF-BINARY-MIME');
+
+    like($make_art->(
+            mid => '<rc-mime-uu@example.invalid>',
+            ct => 'application/x-uuencode; name="payload.uu"',
+            cte => 'base64',
+            body => "QUJDRA==\n",
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'misplaced top-level application/x-uuencode MIME binary rejects with CF-BINARY-MIME');
+
+    like($make_art->(
+            mid => '<rc-mime-part-uu@example.invalid>',
+            ct => 'multipart/mixed; boundary="m"',
+            cte => '',
+            body => "--m\nContent-Type: text/plain\n\nText.\n"
+                  . "--m\nContent-Type: application/x-uuencode; name=\"payload.uu\"\n"
+                  . "Content-Transfer-Encoding: base64\n\nQUJDRA==\n--m--\n",
+        ),
+        qr/^\[CF-BINARY-MIME\]/,
+        'misplaced multipart application/x-uuencode MIME part rejects with CF-BINARY-MIME');
+
+    $config{block_all_binaries} = 1;
+    like($make_art->(
+            groups => 'alt.binaries.misc',
+            mid => '<rc-allbin-yenc@example.invalid>',
+            body => "=ybegin line=128 size=4 name=payload.bin\nabcd\n=yend size=4\n",
+        ),
+        qr/^\[CF-BINARY-YENC\]/,
+        'block_all_binaries rejects yEnc payload with CF-BINARY-YENC');
 }
 
 done_testing();
