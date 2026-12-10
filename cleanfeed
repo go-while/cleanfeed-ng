@@ -1974,7 +1974,8 @@ sub filter_art {
             my $source;
             if ($state{posting_host}) {
                 $source = lc $state{posting_host};
-                $source =~ tr/a-z.//cd;
+                $source =~ tr/a-z.//cd
+                    unless $source =~ /\A(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f.]*:[0-9a-f:.]*\]|[0-9a-f.]*:[0-9a-f:.]*)\z/;
             }
 
             if ($source) {
