@@ -1,0 +1,11 @@
+Path: peer.example!not-for-mail
+From: Binary Poster <binposter@example.invalid>
+Newsgroups: comp.misc
+Subject: Misplaced MIME binary test
+Message-ID: @MSGID@
+Date: @DATE@
+MIME-Version: 1.0
+Content-Type: application/zip; name="payload.zip"
+Content-Transfer-Encoding: base64
+
+QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=

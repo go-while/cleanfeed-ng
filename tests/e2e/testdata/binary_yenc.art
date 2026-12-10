@@ -1,0 +1,11 @@
+Path: peer.example!not-for-mail
+From: Binary Poster <binposter@example.invalid>
+Newsgroups: comp.misc
+Subject: Misplaced yEnc test
+Message-ID: @MSGID@
+Date: @DATE@
+Content-Type: text/plain; charset=UTF-8
+
+=ybegin line=128 size=4 name=payload.bin
+abcd
+=yend size=4

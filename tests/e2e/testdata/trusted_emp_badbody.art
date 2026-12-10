@@ -1,0 +1,12 @@
+Path: peer.example!not-for-mail
+From: Trusted Poster <trusted@example.invalid>
+Newsgroups: comp.misc
+Subject: Trusted duplicate with banned body
+Message-ID: @MSGID@
+Date: @DATE@
+Content-Type: text/plain; charset=UTF-8
+
+Line one of a duplicate article body.
+Line two contains forbidden-payload-token inside the text.
+Line three of the duplicate body.
+Line four of the duplicate body.

@@ -1,0 +1,22 @@
+Path: peer.example!not-for-mail
+From: Hostile Poster <hostile@example.invalid>
+Newsgroups: comp.misc
+Subject: Stray dash line inside attachment part headers
+Message-ID: @MSGID@
+Date: @DATE@
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mixStrayDash"
+
+--mixStrayDash
+Content-Type: text/plain
+
+See attached file.
+
+--mixStrayDash
+Content-Disposition: attachment; filename="evil.bin"
+--x
+Content-Transfer-Encoding: base64
+
+QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=
+
+--mixStrayDash--

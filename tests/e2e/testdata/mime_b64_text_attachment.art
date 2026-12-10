@@ -1,0 +1,22 @@
+Path: peer.example!not-for-mail
+From: Text Sender <sender@example.invalid>
+Newsgroups: comp.misc
+Subject: Base64 text/plain attachment
+Message-ID: @MSGID@
+Date: @DATE@
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mixTextB64"
+
+--mixTextB64
+Content-Type: text/plain; charset=UTF-8
+
+See attached plain text notes.
+
+--mixTextB64
+Content-Type: text/plain; name="notes.txt"
+Content-Disposition: attachment; filename="notes.txt"
+Content-Transfer-Encoding: base64
+
+SGVsbG8gd29ybGQgdGhpcyBpcyBwbGFpbiB0ZXh0IG5vdGVzLgo=
+
+--mixTextB64--
