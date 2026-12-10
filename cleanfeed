@@ -8,10 +8,10 @@
 #
 # cleanfeed-ng is a maintained continuation of Cleanfeed.
 #
-# Runtime baseline: Perl 5.38 or newer.  This intentionally matches the Perl
-# generation shipped by Ubuntu 24.04 LTS.  Compatibility branches for ancient
-# Perl releases were removed because they complicated the hot path, obscured
-# behaviour, and could hide bugs that no supported deployment should need.
+# Runtime baseline: Perl 5.26 or newer (the test suite passes on 5.26 through
+# 5.44).  Compatibility branches for ancient Perl releases were removed
+# because they complicated the hot path, obscured behaviour, and could hide
+# bugs that no supported deployment should need.
 #
 # Keep this bootstrap guard syntactically compatible with older Perl releases.
 # It runs during compilation, before the rest of the file is parsed or any
@@ -27,11 +27,11 @@ BEGIN {
     $Cleanfeed_Bootstrap_Error = 'cleanfeed-ng initialization did not complete';
     $Cleanfeed_Bootstrap_Error_Logged = 0;
 
-    if ($] < 5.038) {
+    if ($] < 5.026) {
         my $running_version = defined $^V
             ? 'v' . sprintf('%vd', $^V)
             : $];
-        my $message = 'cleanfeed-ng fatal: Perl 5.38.0 or newer is required; '
+        my $message = 'cleanfeed-ng fatal: Perl 5.26.0 or newer is required; '
             . 'the running interpreter is ' . $running_version
             . '; filter not loaded';
 
@@ -62,7 +62,7 @@ BEGIN {
     }
 }
 
-require 5.038;
+require 5.026;
 # This software is distributed under the terms of the Artistic License.
 # Please see the LICENSE file in the distribution.
 #
@@ -655,7 +655,7 @@ $phone = '\b[89]\d{2}[\.\s\-_*\)]*\d{2,3}[\.\s\-_*]*\d{4}\b'.
 $desc1 = "hard.?core|teen|asian|extreme|live|outrageous|nasty|awesome|$free|adult";
 # ASCII Symbols, excluding space/tab.
 $SYMBOL = '[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]';
-$hws = '\h'; # Horizontal whitespace; supported by the Perl 5.38 baseline.
+$hws = '\h'; # Horizontal whitespace; Perl 5.10 or newer.
 $messageid_re = messageid_re();
 
 # Re-enable the following when we fix the false positives in the scoring section.

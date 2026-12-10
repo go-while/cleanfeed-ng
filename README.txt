@@ -2,7 +2,7 @@ cleanfeed-ng
 ============
 
 Current release: 2026.10.1
-Minimum Perl: 5.38 (Ubuntu 24.04 LTS baseline)
+Minimum Perl: 5.26
 
 cleanfeed-ng is a maintained continuation of Cleanfeed for INN transit filtering.
 
@@ -93,7 +93,7 @@ the innd article-processing path.
 REQUIREMENTS
 ------------
 - INN2 with Perl filtering support enabled.
-- Perl 5.38 or newer. Ubuntu 24.04 LTS is the minimum supported platform baseline.
+- Perl 5.26 or newer.
   This requirement applies to the Perl interpreter embedded in innd, which may
   differ from the /usr/bin/perl selected in an interactive shell.
 - Digest::MD5 is strongly recommended.
@@ -160,12 +160,12 @@ overwrite that local modification.
 PERL VERSION AND FAILED-LOAD DIAGNOSTICS
 ----------------------------------------
 cleanfeed-ng checks the Perl version during the earliest bootstrap phase. If
-innd is using Perl older than 5.38, the filter refuses to initialize and writes
+innd is using Perl older than 5.26, the filter refuses to initialize and writes
 an explicit fatal diagnostic through INN syslog when available, or directly to
 the news.err facility as an early-startup fallback. Example:
 
-  filter: cleanfeed-ng fatal: Perl 5.38.0 or newer is required; \
-  the running interpreter is v5.34.0; filter not loaded
+  filter: cleanfeed-ng fatal: Perl 5.26.0 or newer is required; \
+  the running interpreter is v5.24.1; filter not loaded
 
 A successful load reports the actual embedded interpreter in the one-time
 runtime banner:
