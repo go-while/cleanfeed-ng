@@ -1559,24 +1559,24 @@ sub filter_art {
         $state{badlines}++ while $hdr{__BODY__} =~ /[^\r]\n/g;
         # lowercase some headers for later
         undef %lch;
-        $lch{from}          = lc $hdr{From};
-        if (not $lch{from}) {
+        if (not defined $hdr{From} or $hdr{From} eq '') {
             my $rej = reject('Malformed article');
             return $rej if defined $rej and $rej ne '';
         }
-        $lch{subject}       = lc $hdr{Subject};
-        if (not $lch{subject}) {
+        $lch{from}          = defined $hdr{From} ? lc $hdr{From} : '';
+        if (not defined $hdr{Subject} or $hdr{Subject} eq '') {
             my $rej = reject('Malformed article');
             return $rej if defined $rej and $rej ne '';
         }
-        $lch{'message-id'}  = lc $hdr{'Message-ID'};
-        if (not $lch{'message-id'}) {
+        $lch{subject}       = defined $hdr{Subject} ? lc $hdr{Subject} : '';
+        if (not defined $hdr{'Message-ID'} or $hdr{'Message-ID'} eq '') {
             my $rej = reject('Malformed article');
             return $rej if defined $rej and $rej ne '';
         }
-        $lch{sender}        = lc $hdr{Sender} || '';
-        $lch{organization}  = lc $hdr{Organization} || '';
-        $lch{'content-type'}= lc $hdr{'Content-Type'} || '';
+        $lch{'message-id'}  = defined $hdr{'Message-ID'} ? lc $hdr{'Message-ID'} : '';
+        $lch{sender}        = defined $hdr{Sender} ? lc $hdr{Sender} : '';
+        $lch{organization}  = defined $hdr{Organization} ? lc $hdr{Organization} : '';
+        $lch{'content-type'}= defined $hdr{'Content-Type'} ? lc $hdr{'Content-Type'} : '';
 
         if (defined &local_filter_first) {
             my @result = local_filter_first();
