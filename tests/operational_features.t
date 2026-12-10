@@ -2,7 +2,7 @@
 use strict; use warnings; use Test::More; use FindBin; use File::Temp qw(tempdir);
 BEGIN { $ENV{CLEANFEED_CONFIG_DIR}=''; package INN; sub syslog{1} sub newsgroup{''} sub addhist{1} sub cancel{1} sub filesfor{''} sub head{''} }
 package main;
-our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size);
+our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size,$Runtime_Banner_Logged,$Last_Trim,$Last_Stats);
 do "$FindBin::Bin/../cleanfeed" or die "$@ $!";
 
 is(reject_code('binary.yenc'),'CF-BINARY-YENC','stable yEnc code');
@@ -223,5 +223,63 @@ $config{group_class_cache_entries}=8192;
 clear_group_class_cache();
 group_classification('x' x 256);
 is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached');
+
+# A literal "0" header value (such as Subject: 0) is falsy in Perl and must not
+# be rejected as a missing/empty Malformed article header.
+{
+    get_config();
+    $config{statfile} = '';
+    $config{html_statfile} = '';
+    $config{metrics_status_file} = '';
+    $config{metrics_csv_file} = '';
+    $config{debug_batch_directory} = '';
+    $config{policy_enabled} = 0;
+    $config{long_line_mode} = 'off';
+    $config{malformed_encoding_check} = 0;
+    $config{binary_byte_profile_enabled} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{block_late_cancels} = 0;
+    $config{do_md5} = 0;
+    $config{do_phl} = 0;
+    $config{do_phn} = 0;
+    $config{do_phr} = 0;
+    $config{do_fsl} = 0;
+    $config{do_scoring_filter} = 1;
+    $config{timer_info} = 0;
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+
+    my %base = (
+        From => 'poster@example.invalid',
+        Subject => '0',
+        Newsgroups => 'comp.misc',
+        'Message-ID' => '<subj-zero@example.invalid>',
+        Path => 'peer.example!not-for-mail',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding' => '8bit',
+        __BODY__ => "Ordinary body text.\r\n",
+        __LINES__ => 1,
+    );
+
+    %hdr = %base;
+    is(filter_art(), '', 'Subject: 0 is not rejected as a malformed article');
+
+    %hdr = (%base, From => '0', Subject => 'Normal subject', 'Message-ID' => '<from-zero@example.invalid>');
+    is(filter_art(), '', 'From: 0 is not rejected as a malformed article');
+
+    %hdr = (%base, Subject => '', 'Message-ID' => '<subj-empty@example.invalid>');
+    like(filter_art(), qr/^\[CF-HEADER-INVALID\]/,
+        'empty Subject is still rejected as malformed');
+
+    %hdr = (%base, 'Message-ID' => '<subj-missing@example.invalid>');
+    delete $hdr{Subject};
+    like(filter_art(), qr/^\[CF-HEADER-INVALID\]/,
+        'missing Subject is still rejected as malformed');
+
+    %hdr = (%base, From => '', 'Message-ID' => '<from-empty@example.invalid>');
+    like(filter_art(), qr/^\[CF-HEADER-INVALID\]/,
+        'empty From is still rejected as malformed');
+}
 
 done_testing();

@@ -1543,15 +1543,18 @@ sub filter_art {
         $state{badlines}++ while $hdr{__BODY__} =~ /[^\r]\n/g;
         # lowercase some headers for later
         undef %lch;
-        $lch{from}          = lc $hdr{From}
-            || return reject('Malformed article');
-        $lch{subject}       = lc $hdr{Subject}
-            || return reject('Malformed article');
-        $lch{'message-id'}  = lc $hdr{'Message-ID'}
-            || return reject('Malformed article');
-        $lch{sender}        = lc $hdr{Sender} || '';
-        $lch{organization}  = lc $hdr{Organization} || '';
-        $lch{'content-type'}= lc $hdr{'Content-Type'} || '';
+        return reject('Malformed article')
+            if not defined $hdr{From} or $hdr{From} eq '';
+        $lch{from}          = lc $hdr{From};
+        return reject('Malformed article')
+            if not defined $hdr{Subject} or $hdr{Subject} eq '';
+        $lch{subject}       = lc $hdr{Subject};
+        return reject('Malformed article')
+            if not defined $hdr{'Message-ID'} or $hdr{'Message-ID'} eq '';
+        $lch{'message-id'}  = lc $hdr{'Message-ID'};
+        $lch{sender}        = defined $hdr{Sender} ? lc $hdr{Sender} : '';
+        $lch{organization}  = defined $hdr{Organization} ? lc $hdr{Organization} : '';
+        $lch{'content-type'}= defined $hdr{'Content-Type'} ? lc $hdr{'Content-Type'} : '';
 
         if (defined &local_filter_first) {
             my @result = local_filter_first();
