@@ -326,4 +326,32 @@ ok(article_is_fully_excluded(['linux.debian.changes.devel', 'linux.kernel']),
 ok(!article_is_fully_excluded(['linux.debian.changes.devel', 'alt.test']),
     'one non-excluded target disables the bypass');
 
+# Angle-bracket bot regex must stay linear on long non-matching runs of [\r<=>].
+{
+    my %ab_hdr = test_article_headers('comp.misc', '<angle-bracket-dos@example.invalid>');
+    $ab_hdr{__BODY__} = ("\r" x 300000) . "x\r\n";
+    $ab_hdr{__LINES__} = 1;
+    %hdr = %ab_hdr;
+    my $ab_res;
+    eval {
+        local $SIG{ALRM} = sub { die "angle-bracket regex timed out\n" };
+        alarm 10;
+        $ab_res = filter_art();
+        alarm 0;
+    };
+    my $ab_err = $@;
+    alarm 0;
+    is($ab_err, '', 'long non-matching run of CRs finishes within 10s alarm');
+    is($ab_res, '', 'long non-matching run of CRs is not falsely rejected');
+
+    %hdr = (test_article_headers('comp.misc', '<angle-bracket-hit@example.invalid>'),
+        __BODY__ => "==\r==\r\n", __LINES__ => 1);
+    like(filter_art(), qr/^\[CF-BOT-SIGNATURE\]/,
+        'angle-bracket bot run ending at line end still rejects with CF-BOT-SIGNATURE');
+
+    %hdr = (test_article_headers('comp.misc', '<angle-bracket-ctrl@example.invalid>'),
+        __BODY__ => "a <= b => c\r\n", __LINES__ => 1);
+    is(filter_art(), '', 'normal CRLF text with <= and => is accepted');
+}
+
 done_testing();
