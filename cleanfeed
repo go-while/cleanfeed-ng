@@ -3807,12 +3807,20 @@ sub policy_count {
     my ($rule, $peer, $hierarchy) = @_;
     $rule = policy_safe_key($rule);
     $policy_rule_count{$rule}++ if $config{metrics_by_rule};
-    if ($config{metrics_by_peer} && scalar(keys %policy_peer_count) < $config{policy_max_peer_counters}) {
-        $policy_peer_count{policy_safe_key($peer)}++;
+    if ($config{metrics_by_peer}) {
+        my $peer_key = policy_safe_key($peer);
+        if (exists $policy_peer_count{$peer_key}
+            || scalar(keys %policy_peer_count) < $config{policy_max_peer_counters}) {
+            $policy_peer_count{$peer_key}++;
+        }
     }
-    if ($config{metrics_by_hierarchy} && scalar(keys %policy_hierarchy_count) < $config{policy_max_hierarchy_counters}) {
+    if ($config{metrics_by_hierarchy}) {
         my ($root) = split(/\./, $hierarchy || 'unknown', 2);
-        $policy_hierarchy_count{policy_safe_key($root)}++;
+        my $hier_key = policy_safe_key($root);
+        if (exists $policy_hierarchy_count{$hier_key}
+            || scalar(keys %policy_hierarchy_count) < $config{policy_max_hierarchy_counters}) {
+            $policy_hierarchy_count{$hier_key}++;
+        }
     }
 }
 
