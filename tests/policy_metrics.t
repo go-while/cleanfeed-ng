@@ -75,4 +75,34 @@ my $text = do { local $/; <$fh> };
 like($text, qr/^articles=10$/m, 'status contains article count');
 like($text, qr/^accepted=8$/m, 'status contains accepted count');
 
+# Reaching policy_max_peer_counters or policy_max_hierarchy_counters must only
+# stop new keys from being added; existing keys must keep incrementing.
+{
+    %policy_peer_count = ();
+    %policy_hierarchy_count = ();
+    $config{metrics_by_peer} = 1;
+    $config{metrics_by_hierarchy} = 1;
+    $config{policy_max_peer_counters} = 2;
+    $config{policy_max_hierarchy_counters} = 2;
+
+    policy_count('accepted', 'peer1.example', 'comp.misc');
+    policy_count('accepted', 'peer2.example', 'alt.misc');
+    policy_count('accepted', 'peer1.example', 'comp.lang.perl');
+    policy_count('accepted', 'peer3.example', 'misc.test');
+
+    is($policy_peer_count{'peer1.example'}, 2,
+        'existing peer counter still increments at policy_max_peer_counters cap');
+    ok(!exists $policy_peer_count{'peer3.example'},
+        'new peer is not added once policy_max_peer_counters cap is reached');
+    is(scalar(keys %policy_peer_count), 2,
+        'peer counter table stays bounded at policy_max_peer_counters');
+
+    is($policy_hierarchy_count{'comp'}, 2,
+        'existing hierarchy counter still increments at policy_max_hierarchy_counters cap');
+    ok(!exists $policy_hierarchy_count{'misc'},
+        'new hierarchy is not added once policy_max_hierarchy_counters cap is reached');
+    is(scalar(keys %policy_hierarchy_count), 2,
+        'hierarchy counter table stays bounded at policy_max_hierarchy_counters');
+}
+
 done_testing();
