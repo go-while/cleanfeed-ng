@@ -2,7 +2,7 @@
 use strict; use warnings; use Test::More; use FindBin; use File::Temp qw(tempdir);
 BEGIN { $ENV{CLEANFEED_CONFIG_DIR}=''; package INN; sub syslog{1} sub newsgroup{''} sub addhist{1} sub cancel{1} sub filesfor{''} sub head{''} }
 package main;
-our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size);
+our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size,$Suphistory,$Runtime_Banner_Logged,$Last_Trim,$Last_Stats);
 do "$FindBin::Bin/../cleanfeed" or die "$@ $!";
 
 is(reject_code('binary.yenc'),'CF-BINARY-YENC','stable yEnc code');
@@ -223,5 +223,82 @@ $config{group_class_cache_entries}=8192;
 clear_group_class_cache();
 group_classification('x' x 256);
 is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached');
+
+# Excessive Supersedes must preserve IPv4/IPv6 digits and colons so distinct
+# IPv4 hosts do not share one "..." bucket and digit-only IPv6 hosts are counted.
+{
+    get_config();
+    $config{statfile} = '';
+    $config{html_statfile} = '';
+    $config{metrics_status_file} = '';
+    $config{metrics_csv_file} = '';
+    $config{debug_batch_directory} = '';
+    $config{policy_enabled} = 0;
+    $config{long_line_mode} = 'off';
+    $config{malformed_encoding_check} = 0;
+    $config{binary_byte_profile_enabled} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{block_late_cancels} = 0;
+    $config{do_md5} = 0;
+    $config{do_phl} = 0;
+    $config{do_phn} = 0;
+    $config{do_phr} = 0;
+    $config{do_fsl} = 0;
+    $config{do_scoring_filter} = 0;
+    $config{timer_info} = 0;
+    $config{do_supersedes_filter} = 1;
+    $config{supersedes_mode} = 'reject';
+    $config{supersedes_window} = 900;
+    $config{supersedes_ceiling} = 20;
+    $config{supersedes_max_unmoderated} = 2;
+    $config{supersedes_max_unknown_active} = 2;
+
+    local $Suphistory = Cleanfeed::RateLimit->new();
+    $Suphistory->init(0, $config{supersedes_ceiling}, $config{supersedes_window});
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+
+    my $send_supersedes = sub {
+        my ($host, $n) = @_;
+        %hdr = (
+            From => 'poster@example.invalid',
+            Subject => "Supersedes check $n",
+            Newsgroups => 'comp.misc',
+            'Message-ID' => "<sup-$n\@example.invalid>",
+            Supersedes => '<old@example.invalid>',
+            Path => 'peer.example!not-for-mail',
+            'NNTP-Posting-Host' => $host,
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding' => '8bit',
+            __BODY__ => "Replacement body $n\r\n",
+            __LINES__ => 1,
+        );
+        return filter_art();
+    };
+
+    is($send_supersedes->('192.0.2.10', 1), '', 'first IPv4 host supersedes #1 accepted');
+    is($send_supersedes->('192.0.2.10', 2), '', 'first IPv4 host supersedes #2 accepted');
+    is($send_supersedes->('192.0.2.11', 3), '', 'second IPv4 host supersedes #1 does not share counter with first host');
+    is($send_supersedes->('192.0.2.11', 4), '', 'second IPv4 host supersedes #2 accepted below limit');
+    like($send_supersedes->('192.0.2.10', 5), qr/^\[CF-SUPERSEDES\]/,
+        'first IPv4 host exceeding limit is rejected');
+
+    is($send_supersedes->('2001:470:1:2::3', 6), '', 'digit-only IPv6 host supersedes #1 accepted');
+    is($send_supersedes->('2001:470:1:2::3', 7), '', 'digit-only IPv6 host supersedes #2 accepted');
+    like($send_supersedes->('2001:470:1:2::3', 8), qr/^\[CF-SUPERSEDES\]/,
+        'digit-only IPv6 host is counted and rejected above limit');
+    is($Suphistory->value('2001:470:1:2::3'), 3,
+        'digit-only IPv6 host keeps its full key in Supersedes history');
+
+    is($send_supersedes->('dsl-12-34.pool.example.invalid', 9), '',
+        'first numbered pool hostname supersedes #1 accepted');
+    is($send_supersedes->('dsl-12-35.pool.example.invalid', 10), '',
+        'second numbered pool hostname supersedes #2 shares pool counter');
+    like($send_supersedes->('dsl-12-34.pool.example.invalid', 11), qr/^\[CF-SUPERSEDES\]/,
+        'third supersedes alternating numbered pool hostnames exceeds max 2');
+    is($Suphistory->value('dsl.pool.example.invalid'), 3,
+        'numbered pool hostnames aggregate onto one stripped pool key');
+}
 
 done_testing();
