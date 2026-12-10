@@ -1133,6 +1133,20 @@ sub article_is_fully_excluded {
     return 1;
 }
 
+# Return true when every destination newsgroup permits binaries under the
+# configured bin_allowed/bad_bin rules.  Used by binary_byte_profile_in_scope()
+# so the 'text-only' scope evaluates the current article rather than stale %gr.
+sub groups_allow_binary {
+    my ($groups_ref) = @_;
+    return 0 if not $groups_ref or not @$groups_ref;
+
+    for my $group (@$groups_ref) {
+        my $class = group_primary_classification($group);
+        return 0 if ($class & GC_BAD_BIN) or not ($class & GC_BINARY);
+    }
+    return 1;
+}
+
 # Report an initialization failure without assuming that INN has already made
 # its embedded-Perl syslog callback available.  The direct Sys::Syslog fallback
 # is used only inside innd; command-line checks retain a visible stderr error.
@@ -1278,6 +1292,7 @@ sub filter_art {
     undef $body;
     undef $score;           # String representation of article score
     %state = ();            # Initialize our state hash
+    %gr = ();               # Clear group classifications from any previous article
     ##### State Keys #####
     # body_has_url;     Bool:   True if body contains a URL
     # file_extension;   Str:    File extension on yEnc or UUencoded binaries
@@ -3168,11 +3183,11 @@ sub binary_byte_profile_in_scope {
     return 0 if $scope eq 'off';
     return 1 if $scope eq 'all';
 
-    # The historical group classifier sets $gr{binary} only when the article is
-    # acceptable as binary under the configured group rules.  Therefore the
-    # text-only scope skips known binary destinations, but still examines mixed
-    # crossposts where at least one destination is not binary-enabled.
-    return !$gr{binary} if $scope eq 'text-only';
+    # Evaluate the current article's destination groups directly so the
+    # text-only scope skips binary-only destinations and still examines text
+    # groups, bad_bin groups, and mixed binary/text crossposts even before %gr
+    # is populated later in filter_art().
+    return !groups_allow_binary(\@groups) if $scope eq 'text-only';
 
     # The recommended "policy" scope evaluates the fully merged global, peer,
     # and hierarchy policy.  A byte-profile finding is meaningful only when the

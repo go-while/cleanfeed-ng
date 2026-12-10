@@ -2,7 +2,7 @@
 use strict; use warnings; use Test::More; use FindBin; use File::Temp qw(tempdir);
 BEGIN { $ENV{CLEANFEED_CONFIG_DIR}=''; package INN; sub syslog{1} sub newsgroup{''} sub addhist{1} sub cancel{1} sub filesfor{''} sub head{''} }
 package main;
-our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size);
+our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size,$Runtime_Banner_Logged,$Last_Trim,$Last_Stats);
 do "$FindBin::Bin/../cleanfeed" or die "$@ $!";
 
 is(reject_code('binary.yenc'),'CF-BINARY-YENC','stable yEnc code');
@@ -223,5 +223,69 @@ $config{group_class_cache_entries}=8192;
 clear_group_class_cache();
 group_classification('x' x 256);
 is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached');
+
+# binary_byte_profile_scope => 'text-only' must classify the current article's
+# groups instead of reading stale %gr from the previous article.
+{
+    get_config();
+    $config{statfile} = '';
+    $config{html_statfile} = '';
+    $config{metrics_status_file} = '';
+    $config{metrics_csv_file} = '';
+    $config{debug_batch_directory} = '';
+    $config{policy_enabled} = 0;
+    $config{long_line_mode} = 'off';
+    $config{malformed_encoding_check} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{block_late_cancels} = 0;
+    $config{do_md5} = 0;
+    $config{do_phl} = 0;
+    $config{do_phn} = 0;
+    $config{do_phr} = 0;
+    $config{do_fsl} = 0;
+    $config{do_scoring_filter} = 0;
+    $config{timer_info} = 0;
+    $config{binary_byte_profile_enabled} = 1;
+    $config{binary_byte_profile_scope} = 'text-only';
+    $config{binary_byte_profile_mode} = 'reject';
+    $config{binary_ratio_min_bytes} = 10;
+    $config{binary_ratio_scan_bytes} = 100;
+    $config{binary_nonprintable_ratio_percent} = 10;
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+
+    my $opaque = ("\x00" x 30) . ('a' x 30) . "\r\n";
+    my $run_art = sub {
+        my ($newsgroups, $payload, $n) = @_;
+        %hdr = (
+            From => 'poster@example.invalid',
+            Subject => "Byte profile test $n",
+            Newsgroups => $newsgroups,
+            'Message-ID' => "<bp-$n\@example.invalid>",
+            Path => 'peer.example!not-for-mail',
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding' => '8bit',
+            __BODY__ => $payload,
+            __LINES__ => 1,
+        );
+        return filter_art();
+    };
+
+    is($run_art->('alt.binaries.misc', $opaque, 1), '',
+        'text-only byte profile allows binary payload in binary group');
+    like($run_art->('comp.misc', $opaque, 2), qr/^\[CF-BINARY-BYTE-PROFILE\]/,
+        'text-only byte profile rejects binary payload in text group immediately after binary group');
+
+    is($run_art->('comp.misc', "Ordinary text message.\r\n", 3), '',
+        'ordinary text article in text group is accepted');
+    is($run_art->('alt.binaries.misc', $opaque, 4), '',
+        'text-only byte profile allows binary payload in binary group immediately after text group');
+
+    like($run_art->('alt.binaries.misc,comp.misc', $opaque, 5), qr/^\[CF-BINARY-BYTE-PROFILE\]/,
+        'text-only byte profile rejects mixed binary/text crosspost');
+    like($run_art->('alt.binaries.misc.d', $opaque, 6), qr/^\[CF-BINARY-BYTE-PROFILE\]/,
+        'text-only byte profile rejects bad_bin group');
+}
 
 done_testing();
