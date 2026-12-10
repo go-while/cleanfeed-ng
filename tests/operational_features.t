@@ -2,7 +2,7 @@
 use strict; use warnings; use Test::More; use FindBin; use File::Temp qw(tempdir);
 BEGIN { $ENV{CLEANFEED_CONFIG_DIR}=''; package INN; sub syslog{1} sub newsgroup{''} sub addhist{1} sub cancel{1} sub filesfor{''} sub head{''} }
 package main;
-our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size);
+our (%hdr,%state,%config,@groups,%status,$now,$Start_Time,%timer,%Bad_File_Mtime,$Last_Bad_Mtime_Check,$Config_Fingerprint,%Peer_Policies,%Hierarchy_Policies,%gr,%Group_Class_Cache,$Group_Class_Cache_Size,$Trusted_From_RE,$Bad_Body,$Bad_Body_RE,$MD5history,$Runtime_Banner_Logged,$Last_Trim,$Last_Stats,%policy_rule_count);
 do "$FindBin::Bin/../cleanfeed" or die "$@ $!";
 
 is(reject_code('binary.yenc'),'CF-BINARY-YENC','stable yEnc code');
@@ -223,5 +223,223 @@ $config{group_class_cache_entries}=8192;
 clear_group_class_cache();
 group_classification('x' x 256);
 is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached');
+
+# Bypassing one rule for a trusted source must not short-circuit filter_art()
+# and skip non-bypassed checks or accepted-article accounting.
+{
+    get_config();
+    $config{statfile} = '';
+    $config{html_statfile} = '';
+    $config{metrics_status_file} = '';
+    $config{metrics_csv_file} = '';
+    $config{debug_batch_directory} = '';
+    $config{policy_enabled} = 0;
+    $config{long_line_mode} = 'off';
+    $config{malformed_encoding_check} = 0;
+    $config{binary_byte_profile_enabled} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{block_late_cancels} = 0;
+    $config{do_md5} = 1;
+    $config{do_phl} = 0;
+    $config{do_phn} = 0;
+    $config{do_phr} = 0;
+    $config{do_fsl} = 0;
+    $config{do_scoring_filter} = 0;
+    $config{timer_info} = 0;
+    $config{trusted_bypass_scoring} = 1;
+    $config{trusted_bypass_content} = 0;
+
+    # Keep the default MD5RateCutoff (5) and send enough copies to cross it.
+    is($config{MD5RateCutoff}, 5, 'default MD5RateCutoff is 5');
+    local $MD5history = Cleanfeed::RateLimit->new();
+    $MD5history->init($config{MD5RateCutoff}, $config{MD5RateCeiling},
+        $config{MD5RateBaseInterval});
+    local $Trusted_From_RE = qr/\btrusted\@example\.invalid\b/i;
+    local $Bad_Body = 'forbidden-payload-token';
+    local $Bad_Body_RE = qr/(forbidden-payload-token)/i;
+    local %Peer_Policies = ();
+    local %Hierarchy_Policies = ();
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+
+    my $bad_dup_body = "Line one of duplicate body.\r\nLine two has forbidden-payload-token here.\r\nLine three of body.\r\nLine four of body.\r\n";
+    for my $n (1 .. $config{MD5RateCutoff}) {
+        %hdr = (
+            From => 'trusted@example.invalid',
+            Subject => 'Trusted bypass check',
+            Newsgroups => 'comp.misc',
+            'Message-ID' => "<tb-badbody-seed-$n\@example.invalid>",
+            Path => 'peer.example!not-for-mail',
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding' => '8bit',
+            __BODY__ => $bad_dup_body,
+            __LINES__ => 4,
+        );
+        like(filter_art(), qr/^\[CF-BAD-BODY\]/,
+            "seed copy $n under MD5RateCutoff still hits Bad_Body");
+    }
+
+    my $bypass_before = $policy_rule_count{'trusted.bypass'} || 0;
+    %hdr = (
+        From => 'trusted@example.invalid',
+        Subject => 'Trusted bypass check',
+        Newsgroups => 'comp.misc',
+        'Message-ID' => '<tb-badbody@example.invalid>',
+        Path => 'peer.example!not-for-mail',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding' => '8bit',
+        __BODY__ => $bad_dup_body,
+        __LINES__ => 4,
+    );
+    like(filter_art(), qr/^\[CF-BAD-BODY\]/,
+        'trusted EMP md5 bypass over default cutoff still enforces Bad_Body when trusted_bypass_content is 0');
+    is(($policy_rule_count{'trusted.bypass'} || 0) - $bypass_before, 1,
+        'trusted EMP md5 bypass over default cutoff recorded one bypass');
+
+    my $clean_dup_body = "Line one of clean duplicate body.\r\nLine two of clean duplicate body.\r\nLine three of clean body.\r\nLine four of clean body.\r\n";
+    for my $n (1 .. $config{MD5RateCutoff}) {
+        %hdr = (
+            From => 'trusted@example.invalid',
+            Subject => 'Trusted bypass clean check',
+            Newsgroups => 'comp.misc',
+            'Message-ID' => "<tb-clean-seed-$n\@example.invalid>",
+            Path => 'peer.example!not-for-mail',
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding' => '8bit',
+            __BODY__ => $clean_dup_body,
+            __LINES__ => 4,
+        );
+        is(filter_art(), '',
+            "clean seed copy $n under MD5RateCutoff is accepted");
+    }
+
+    my $accepted_before = $status{accepted} || 0;
+    $bypass_before = $policy_rule_count{'trusted.bypass'} || 0;
+    %hdr = (
+        From => 'trusted@example.invalid',
+        Subject => 'Trusted bypass clean check',
+        Newsgroups => 'comp.misc',
+        'Message-ID' => '<tb-clean@example.invalid>',
+        Path => 'peer.example!not-for-mail',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding' => '8bit',
+        __BODY__ => $clean_dup_body,
+        __LINES__ => 4,
+    );
+    is(filter_art(), '',
+        'trusted EMP md5 bypass accepts when no subsequent check rejects');
+    is(($policy_rule_count{'trusted.bypass'} || 0) - $bypass_before, 1,
+        'clean duplicate crossing default MD5RateCutoff recorded one bypass');
+    is($status{accepted}, $accepted_before + 1,
+        'trusted EMP md5 bypass still increments accepted counter');
+
+    # Scoring-class bypass: trusted_bypass_scoring=1 (default) with
+    # trusted_bypass_content=0 must still continue after a bypassed scoring
+    # rejection to run local_filter_last (and enforce a non-bypassed reject),
+    # while a clean high-scoring trusted article counts accepted.
+    $config{do_md5} = 0;
+    $config{do_scoring_filter} = 1;
+    $config{block_binaries} = 0;
+    $config{block_all_binaries} = 0;
+
+    my %high_score_base = (
+        Subject => '!!! FREE OFFER 99999',
+        Newsgroups => 'comp.misc',
+        'Message-ID' => '<12345@example.invalid>',
+        Path => 'peer.example!not-for-mail',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding' => '8bit',
+        __BODY__ => "High-scoring clean article body.\r\n",
+        __LINES__ => 1,
+    );
+    %hdr = (%high_score_base, From => 'untrusted@example.invalid');
+    like(filter_art(), qr/^\[CF-SCORING\]/,
+        'untrusted article over scoring threshold is rejected as CF-SCORING');
+
+    {
+        no warnings qw(once redefine);
+        local *local_filter_last = sub {
+            return ('Post-scoring content reject', 'Bad Body', 'body.pattern');
+        };
+        $bypass_before = $policy_rule_count{'trusted.bypass'} || 0;
+        %hdr = (%high_score_base, From => 'trusted@example.invalid');
+        like(filter_art(), qr/^\[CF-BAD-BODY\]/,
+            'trusted scoring bypass still runs local_filter_last and enforces CF-BAD-BODY');
+        is(($policy_rule_count{'trusted.bypass'} || 0) - $bypass_before, 1,
+            'scoring rejection was bypassed once before local_filter_last rejected');
+    }
+
+    $accepted_before = $status{accepted} || 0;
+    $bypass_before = $policy_rule_count{'trusted.bypass'} || 0;
+    %hdr = (%high_score_base, From => 'trusted@example.invalid');
+    is(filter_art(), '',
+        'trusted clean article over scoring threshold is accepted via scoring bypass');
+    is(($policy_rule_count{'trusted.bypass'} || 0) - $bypass_before, 1,
+        'trusted scoring bypass recorded one bypass');
+    is($status{accepted}, $accepted_before + 1,
+        'trusted scoring bypass still increments accepted counter');
+
+    # X4: With block_all_binaries=1 and trusted_bypass_binary=1, a trusted
+    # misplaced binary must be counted as bypassed once, not twice.
+    $config{do_scoring_filter} = 0;
+    $config{block_binaries} = 1;
+    $config{block_all_binaries} = 1;
+    $config{trusted_bypass_binary} = 1;
+    $bypass_before = $policy_rule_count{'trusted.bypass'} || 0;
+    %hdr = (
+        From => 'trusted@example.invalid',
+        Subject => 'Trusted misplaced binary',
+        Newsgroups => 'comp.misc',
+        'Message-ID' => '<tb-misplaced-bin@example.invalid>',
+        Path => 'peer.example!not-for-mail',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding' => '8bit',
+        __BODY__ => "=ybegin line=128 size=4 name=payload.bin\nabcd\n=yend size=4\n",
+        __LINES__ => 3,
+    );
+    is(filter_art(), '',
+        'trusted misplaced binary is accepted when trusted_bypass_binary is 1');
+    is(($policy_rule_count{'trusted.bypass'} || 0) - $bypass_before, 1,
+        'trusted misplaced binary with block_all_binaries=1 increments bypass counter once');
+
+    # X3: apply_policy_engine() in reject mode must evaluate subsequent
+    # matches when an earlier match is bypassed for a trusted source.
+    $config{block_binaries} = 0;
+    $config{block_all_binaries} = 0;
+    $config{policy_enabled} = 1;
+    $config{policy_mode} = 'reject';
+    $config{policy_default_max_bytes} = 10;
+    $config{policy_default_allow_binary} = 0;
+    $config{trusted_bypass_size} = 1;
+    $config{trusted_bypass_binary} = 0;
+    $bypass_before = $policy_rule_count{'trusted.bypass'} || 0;
+    %hdr = (
+        From => 'trusted@example.invalid',
+        Subject => 'Trusted oversize binary policy check',
+        Newsgroups => 'comp.misc',
+        'Message-ID' => '<tb-policy-size-bin@example.invalid>',
+        Path => 'peer.example!not-for-mail',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding' => '8bit',
+        __BODY__ => "=ybegin line=128 size=4 name=payload.bin\nabcd\n=yend size=4\n",
+        __LINES__ => 3,
+    );
+    like(filter_art(), qr/^\[CF-POLICY-BINARY\]/,
+        'trusted oversize binary with bypassed policy.size still rejects with CF-POLICY-BINARY');
+    is(($policy_rule_count{'trusted.bypass'} || 0) - $bypass_before, 1,
+        'skipped policy.size match recorded one bypass before policy.binary rejected');
+
+    $config{trusted_bypass_binary} = 1;
+    $hdr{'Message-ID'} = '<tb-policy-both-bypassed@example.invalid>';
+    $accepted_before = $status{accepted} || 0;
+    $bypass_before = $policy_rule_count{'trusted.bypass'} || 0;
+    is(filter_art(), '',
+        'trusted oversize binary is accepted when both policy.size and policy.binary are bypassed');
+    is(($policy_rule_count{'trusted.bypass'} || 0) - $bypass_before, 2,
+        'bypassing both policy.size and policy.binary recorded two bypasses');
+    is($status{accepted}, $accepted_before + 1,
+        'bypassing all policy matches still increments accepted counter');
+}
 
 done_testing();

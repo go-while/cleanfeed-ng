@@ -1530,7 +1530,8 @@ sub filter_art {
     # This check should only trap articles in inn < 2.6. From that time,
     # Message-ID validation to RFC5536 is integrated.
     if ($hdr{'Message-ID'} !~ $messageid_re) {
-        return reject('Bad Message-ID', 'Invalid Header');
+        my $rej = reject('Bad Message-ID', 'Invalid Header');
+        return $rej if defined $rej and $rej ne '';
     };
 
     return reject('NewsAgent (Path)')
@@ -1543,19 +1544,31 @@ sub filter_art {
         $state{badlines}++ while $hdr{__BODY__} =~ /[^\r]\n/g;
         # lowercase some headers for later
         undef %lch;
-        $lch{from}          = lc $hdr{From}
-            || return reject('Malformed article');
-        $lch{subject}       = lc $hdr{Subject}
-            || return reject('Malformed article');
-        $lch{'message-id'}  = lc $hdr{'Message-ID'}
-            || return reject('Malformed article');
+        $lch{from}          = lc $hdr{From};
+        if (not $lch{from}) {
+            my $rej = reject('Malformed article');
+            return $rej if defined $rej and $rej ne '';
+        }
+        $lch{subject}       = lc $hdr{Subject};
+        if (not $lch{subject}) {
+            my $rej = reject('Malformed article');
+            return $rej if defined $rej and $rej ne '';
+        }
+        $lch{'message-id'}  = lc $hdr{'Message-ID'};
+        if (not $lch{'message-id'}) {
+            my $rej = reject('Malformed article');
+            return $rej if defined $rej and $rej ne '';
+        }
         $lch{sender}        = lc $hdr{Sender} || '';
         $lch{organization}  = lc $hdr{Organization} || '';
         $lch{'content-type'}= lc $hdr{'Content-Type'} || '';
 
         if (defined &local_filter_first) {
             my @result = local_filter_first();
-            return reject(@result) if $result[0];
+            if ($result[0]) {
+                my $rej = reject(@result);
+                return $rej if defined $rej and $rej ne '';
+            }
         }
 
         # first thing, handle reposts ########################################
@@ -1608,18 +1621,24 @@ sub filter_art {
             if $gr{rg_bofh}
                 and $hdr{Distribution} !~ /^[ \t]*[Bb][Oo][Ff][Hh][ \t]*$/;
 
-        return reject('Too many newsgroups')
-            if $state{fupcnt} > $config{maxgroups};
+        if ($state{fupcnt} > $config{maxgroups}) {
+            my $rej = reject('Too many newsgroups');
+            return $rej if defined $rej and $rej ne '';
+        }
 
-        return reject('Too many newsgroups (low_xpost)', 'Too many newsgroups')
-            if $gr{low_xpost}
-                and $state{fupcnt} > $config{low_xpost_maxgroups};
+        if ($gr{low_xpost}
+                and $state{fupcnt} > $config{low_xpost_maxgroups}) {
+            my $rej = reject('Too many newsgroups (low_xpost)', 'Too many newsgroups');
+            return $rej if defined $rej and $rej ne '';
+        }
 
-        return reject('Too many newsgroups (meow)', 'Too many newsgroups')
-            if $gr{meow}
+        if ($gr{meow}
                 #and $gr{meow} != scalar @groups
                 and $config{meow_ext_maxgroups}
-                and ($state{fupcnt} - $state{fup_meow}) > $config{meow_ext_maxgroups};
+                and ($state{fupcnt} - $state{fup_meow}) > $config{meow_ext_maxgroups}) {
+            my $rej = reject('Too many newsgroups (meow)', 'Too many newsgroups');
+            return $rej if defined $rej and $rej ne '';
+        }
 
         return reject('Topic Filter (Off-Topic1)', 'Topic Filter')
             if $gr{topic1}
@@ -1641,14 +1660,22 @@ sub filter_art {
             if $gr{topic2} and $config{on_topic2_maxgroups}
                 and $gr{topic2} > $config{on_topic2_maxgroups};
 
-        return reject('Too many test groups in crosspost',
-            'Too many newsgroups') if $gr{test} > 2;
+        if ($gr{test} > 2) {
+            my $rej = reject('Too many test groups in crosspost',
+                'Too many newsgroups');
+            return $rej if defined $rej and $rej ne '';
+        }
 
-        return reject('Excessively crossposted test article',
-            'Too many newsgroups') if $gr{test} and $state{fupcnt} > 4;
+        if ($gr{test} and $state{fupcnt} > 4) {
+            my $rej = reject('Excessively crossposted test article',
+                'Too many newsgroups');
+            return $rej if defined $rej and $rej ne '';
+        }
 
-        return reject('Adult group ECP', 'Too many newsgroups')
-            if $state{fupcnt} > 6 and $gr{adult} > $state{grpcnt} / 2;
+        if ($state{fupcnt} > 6 and $gr{adult} > $state{grpcnt} / 2) {
+            my $rej = reject('Adult group ECP', 'Too many newsgroups');
+            return $rej if defined $rej and $rej ne '';
+        }
 
         return reject('Poison newsgroup') if $gr{poison} and $state{grpcnt} > 1;
 
@@ -1664,8 +1691,7 @@ sub filter_art {
 #       return '' if $lines > 8000 and length $hdr{__BODY__} < $lines * 4;
 
         # short uuencoded html, text, exe, url files
-        return reject("UUencoded $1")
-            if $state{lines} > 3 and $state{lines} < 2000
+        if ($state{lines} > 3 and $state{lines} < 2000
                 and $hdr{__BODY__} =~ /
                     ^[Bb][Ee][Gg][Ii][Nn]$hws+[0-7]{3,4}$hws+ # begin 666
                     \S?.{0,45}?\S*          # file name
@@ -1683,32 +1709,43 @@ sub filter_art {
                         )
                         $hws*\n               # trailing spaces and end of line
                     ){2,}?                  # 0 or > 2 lines
-                /mx;
+                /mx) {
+            my $rej = reject("UUencoded $1");
+            return $rej if defined $rej and $rej ne '';
+        }
 
         # binaries in non-binary newsgroups
         if ($config{block_binaries} or $config{block_all_binaries}) {
             unless ($config{binaries_in_mod_groups} and $gr{allmod}) {
                 # We're only interested in binaries
                 if (is_binary()) {
+                    my $binary_bypassed = 0;
                     # Is the binary an image?
                     if ($config{image_extensions}
                     and defined $state{file_extension}
                     and $state{file_extension} =~ /$config{image_extensions}/) {
-                        return reject("Binary Image: misplaced $state{file_extension}",
-                            undef, 'binary.image')
-                        if not $gr{image};
+                        if (not $gr{image}) {
+                            my $rej = reject("Binary Image: misplaced $state{file_extension}",
+                                undef, 'binary.image');
+                            return $rej if defined $rej and $rej ne '';
+                            $binary_bypassed = 1;
+                        }
                         # gr{image} is true when distro matches bin_allowed
                         # or image_allowed
                         # gr{binary} is true when distro matches bin_allowed
                     } else {
                         if (not $gr{binary}) {
-                            return reject("Binary: misplaced binary");
+                            my $rej = reject("Binary: misplaced binary");
+                            return $rej if defined $rej and $rej ne '';
+                            $binary_bypassed = 1;
                         };
                     }; # End of misplaced binary check
                     # If configured to reject all binary, we do it last so
                     # misplaced stuff is still highlighted.
-                    return reject("Binary Payload")
-                    if $config{block_all_binaries};
+                    if ($config{block_all_binaries} and not $binary_bypassed) {
+                        my $rej = reject("Binary Payload");
+                        return $rej if defined $rej and $rej ne '';
+                    }
                 }; # End of is_binary
             }; # End of moderated groups
         }; # End of block binaries
@@ -1815,7 +1852,10 @@ sub filter_art {
 
         if (defined &local_filter_bot) {
             my @result = local_filter_bot();
-            return reject(@result) if $result[0];
+            if ($result[0]) {
+                my $rej = reject(@result);
+                return $rej if defined $rej and $rej ne '';
+            }
         }
 
         # EMP checks #########################################################
@@ -1842,8 +1882,10 @@ sub filter_art {
                 $mbody =~ s/^[^\n]*\Z//m if $state{lines} > 5;
                 $mbody =~ tr/a-z0-9//cd;
             }
-            return reject('EMP duplicate detected by MD5 fingerprint', 'EMP (md5)', 'emp.md5')
-                if $MD5history->add(md5_hex($mbody || $hdr{__BODY__}));
+            if ($MD5history->add(md5_hex($mbody || $hdr{__BODY__}))) {
+                my $rej = reject('EMP duplicate detected by MD5 fingerprint', 'EMP (md5)', 'emp.md5');
+                return $rej if defined $rej and $rej ne '';
+            }
         }
 
         if (not $gr{reports}) {
@@ -1855,8 +1897,10 @@ sub filter_art {
             and not $state{injection_host} =~ /(?:$config{bad_nph_hosts})/o
             and not ($gr{binary} and $state{lines} > 100
                 and $hdr{Subject} =~ /[\(\[]\d+\/\d+[\)\]]/)) {
-                    return reject('EMP posting-host/line-count threshold exceeded', 'EMP (phl)', 'emp.phl')
-                        if $PHLhistory->add("$state{posting_host} $state{lines}");
+                    if ($PHLhistory->add("$state{posting_host} $state{lines}")) {
+                        my $rej = reject('EMP posting-host/line-count threshold exceeded', 'EMP (phl)', 'emp.phl');
+                        return $rej if defined $rej and $rej ne '';
+                    }
             }; # End of PHL filter
 
             # Create a per-poster/newsgroups PHN hash.  RC3 prefers a
@@ -1883,7 +1927,10 @@ sub filter_art {
                 $hash1 =~ s/\d+$//;
                 $hash1 =~ tr/a-z0-9\@\x80-\xFF//cd;
                 $hash1 = "$hash1 $state{lines}";
-                return reject('EMP From/Subject/Lines threshold exceeded', 'EMP (fsl)', 'emp.fsl') if $FSLhistory->add($hash1);
+                if ($FSLhistory->add($hash1)) {
+                    my $rej = reject('EMP From/Subject/Lines threshold exceeded', 'EMP (fsl)', 'emp.fsl');
+                    return $rej if defined $rej and $rej ne '';
+                }
             }; # End of FSL filter
         }; # not reports groups
 
@@ -1893,8 +1940,10 @@ sub filter_art {
             if ($state{posting_host}
             and not $state{injection_host} =~ /(?:$config{bad_nph_hosts})/o) {
                 if (not $state{posting_host} =~ /(?:$config{phr_exempt})/o) {
-                    return reject('EMP posting-host/high-risk-group threshold exceeded', 'EMP (phr)', 'emp.phr')
-                        if $PHRhistory->add("$state{posting_host}");
+                    if ($PHRhistory->add("$state{posting_host}")) {
+                        my $rej = reject('EMP posting-host/high-risk-group threshold exceeded', 'EMP (phr)', 'emp.phr');
+                        return $rej if defined $rej and $rej ne '';
+                    }
                 }
             } elsif ($config{phr_aggressive}) {
                 my $server;
@@ -1904,8 +1953,10 @@ sub filter_art {
                 # We (probably) don't want to filter our immediate peers.
                 if ($exc_count > 1) {
                     $server =~ s/.*!//; # Strip all but the right-most entry.
-                    return reject('EMP Path/high-risk-group threshold exceeded', 'EMP (phr)', 'emp.phr')
-                        if $PHRhistory->add("$server");
+                    if ($PHRhistory->add("$server")) {
+                        my $rej = reject('EMP Path/high-risk-group threshold exceeded', 'EMP (phr)', 'emp.phr');
+                        return $rej if defined $rej and $rej ne '';
+                    }
                 }
             }
         } # End of PHR filter
@@ -1952,7 +2003,10 @@ sub filter_art {
 
         if (defined &local_filter_after_emp) {
             my @result = local_filter_after_emp();
-            return reject(@result) if $result[0];
+            if ($result[0]) {
+                my $rej = reject(@result);
+                return $rej if defined $rej and $rej ne '';
+            }
         }
 
         # bot checks, the second part ########################################
@@ -1963,17 +2017,25 @@ sub filter_art {
         # Reject bad From headers.  We also check Sender and Reply-To headers
         # against the same Regular Expression.
         if ($Bad_From) {
-            return reject("Banned Reply-To ($1)", 'Bad Reply-To')
-                if $hdr{'Reply-To'} =~ $Bad_From_RE;
-            return reject("Banned Sender ($1)", 'Bad Sender')
-                if $hdr{Sender} =~ $Bad_From_RE;
-            return reject("Banned From ($1)", 'Bad From')
-                if $hdr{From} =~ $Bad_From_RE;
+            if ($hdr{'Reply-To'} =~ $Bad_From_RE) {
+                my $rej = reject("Banned Reply-To ($1)", 'Bad Reply-To');
+                return $rej if defined $rej and $rej ne '';
+            }
+            if ($hdr{Sender} =~ $Bad_From_RE) {
+                my $rej = reject("Banned Sender ($1)", 'Bad Sender');
+                return $rej if defined $rej and $rej ne '';
+            }
+            if ($hdr{From} =~ $Bad_From_RE) {
+                my $rej = reject("Banned From ($1)", 'Bad From');
+                return $rej if defined $rej and $rej ne '';
+            }
         };
 
         # Reject bad Subject headers.
-        return reject("Subject ($1)", 'Bad Subject')
-            if $Bad_Subject and $hdr{Subject} =~ $Bad_Subject_RE;
+        if ($Bad_Subject and $hdr{Subject} =~ $Bad_Subject_RE) {
+            my $rej = reject("Subject ($1)", 'Bad Subject');
+            return $rej if defined $rej and $rej ne '';
+        }
 
         # Set a flag if the message body contains a URL.  This means later,
         # more complex tests can be bypassed on many messages.
@@ -1983,8 +2045,10 @@ sub filter_art {
 
         # Check payload against bad_body and bad_url files.
         if (not $gr{reports} and not $hdr{References}) {
-            return reject("Body ($1)", 'Bad Body')
-               if $Bad_Body and external_regex_body() =~ $Bad_Body_RE;
+            if ($Bad_Body and external_regex_body() =~ $Bad_Body_RE) {
+                my $rej = reject("Body ($1)", 'Bad Body');
+                return $rej if defined $rej and $rej ne '';
+            }
         };
 
         # Enforce Altopia policy on Path pre-loading.
@@ -2239,13 +2303,18 @@ sub filter_art {
             };
 
             $state{scoreval} = ($score =~ tr/!//) - ($score =~ tr/*//);
-            return reject("Scoring filter", "Scoring filter")
-                if $state{scoreval} > 7;
+            if ($state{scoreval} > 7) {
+                my $rej = reject("Scoring filter", "Scoring filter");
+                return $rej if defined $rej and $rej ne '';
+            }
         }; # End of Scoring filters
 
         if (defined &local_filter_last) {
             my @result = local_filter_last();
-            return reject(@result) if $result[0];
+            if ($result[0]) {
+                my $rej = reject(@result);
+                return $rej if defined $rej and $rej ne '';
+            }
         }
 
     # cancel messages ########################################################
@@ -2291,7 +2360,10 @@ sub filter_art {
 
         if (defined &local_filter_cancel) {
             my @result = local_filter_cancel();
-            return reject(@result) if $result[0];
+            if ($result[0]) {
+                my $rej = reject(@result);
+                return $rej if defined $rej and $rej ne '';
+            }
         }
 
     # newgroup and rmgroup messages ##########################################
@@ -2325,7 +2397,10 @@ sub filter_art {
 
         if (defined &local_filter_control) {
             my @result = local_filter_control();
-            return reject(@result) if $result[0];
+            if ($result[0]) {
+                my $rej = reject(@result);
+                return $rej if defined $rej and $rej ne '';
+            }
         };
 
     # other control messages #################################################
@@ -3609,8 +3684,12 @@ sub apply_policy_engine {
         return '';
     }
     if ($mode eq 'reject') {
-        my ($rule, $reason) = @{$matches[0]};
-        return reject($reason, $reason, $rule);
+        for my $match (@matches) {
+            my ($rule, $reason) = @$match;
+            my $rej = reject($reason, $reason, $rule);
+            return $rej if defined $rej and $rej ne '';
+        }
+        return '';
     }
     return '';
 }
