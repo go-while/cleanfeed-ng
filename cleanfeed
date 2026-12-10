@@ -2164,16 +2164,21 @@ sub filter_art {
             $score .= "!!!!!!OnlyURL"
                 if $state{lines} < 3 and $body =~ /^$hws*$url3\S*$hws*\r?$/o;
 
-            if ($state{body_has_url}) {
-                if ($Bad_URL) {
-                    $score .= "!" x $config{'bad_url_score'} . 'bad_url'
-                    if external_regex_body() =~ $Bad_URL_RE;
+            if ($Bad_URL || $Bad_URL_Central) {
+                my $url_body = external_regex_body();
+                if ($url_body =~ /$HTTP/io) {
+                    if ($Bad_URL) {
+                        $score .= "!" x $config{'bad_url_score'} . 'bad_url'
+                            if $url_body =~ $Bad_URL_RE;
+                    };
+                    if ($Bad_URL_Central) {
+                        $score .= "!" x $config{'bad_url_score'} . 'bad_url_cen'
+                            if $url_body =~ $Bad_URL_Central_RE;
+                    };
                 };
-                if ($Bad_URL_Central) {
-                    $score .= "!" x $config{'bad_url_score'} . 'bad_url_cen'
-                    if external_regex_body() =~ $Bad_URL_Central_RE;
-                };
+            };
 
+            if ($state{body_has_url}) {
                 # Emphasized URL (>>> http://www.foo <<<)
                 if (not $hdr{References}) {
                     if ($body =~ /$SYMBOL{3}[\x09\x20]+$simpleURL[\x09\x20]+$SYMBOL{3}/o) {
