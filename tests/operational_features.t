@@ -224,4 +224,48 @@ clear_group_class_cache();
 group_classification('x' x 256);
 is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached');
 
+# header_line_exceeds_limit() must ignore INN __*__ pseudo-headers (especially
+# __BODY__) so a long body line under max_body_line_bytes never triggers
+# structure.header_line.
+{
+    get_config();
+    $config{long_line_mode} = 'reject';
+    $config{max_header_line_bytes} = 16384;
+    $config{max_body_line_bytes} = 1048576;
+    $config{malformed_encoding_check} = 0;
+    $config{binary_byte_profile_enabled} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{block_late_cancels} = 0;
+    $config{policy_log_matches} = 0;
+    $now = time;
+    @groups = ('comp.misc');
+    %state = (peer => 'peer.example', posting_host => 'host.example');
+
+    %hdr = (
+        From => 'poster@example.invalid',
+        Subject => 'Short header',
+        Newsgroups => 'comp.misc',
+        'Message-ID' => '<long-body@example.invalid>',
+        Path => 'peer.example!not-for-mail',
+        __BODY__ => ('a' x 20480) . "\n",
+        __LINES__ => 1,
+    );
+    ok(!header_line_exceeds_limit(16384),
+        '20 KiB body line does not count as an oversized header line');
+    is(apply_lightweight_guards(), '',
+        '20 KiB body line under max_body_line_bytes is not rejected by structure.header_line');
+
+    $config{max_body_line_bytes} = 10000;
+    like(apply_lightweight_guards(), qr/^\[CF-BODY-LINE-LONG\]/,
+        'structure.body_line still rejects body lines exceeding max_body_line_bytes');
+
+    $config{max_body_line_bytes} = 1048576;
+    $hdr{'X-Long'} = 'b' x 20480;
+    ok(header_line_exceeds_limit(16384),
+        'real 20 KiB header still triggers header_line_exceeds_limit');
+    like(apply_lightweight_guards(), qr/^\[CF-HEADER-LINE-LONG\]/,
+        'real 20 KiB header still rejects with CF-HEADER-LINE-LONG');
+}
+
 done_testing();
