@@ -1644,13 +1644,13 @@ sub filter_art {
 
         if ($gr{test} > 2) {
             my $rej = reject('Too many test groups in crosspost',
-                'Too many newsgroups');
+                'Too many newsgroups', 'crosspost.test');
             return $rej if defined $rej and $rej ne '';
         }
 
         if ($gr{test} and $state{fupcnt} > 4) {
             my $rej = reject('Excessively crossposted test article',
-                'Too many newsgroups');
+                'Too many newsgroups', 'crosspost.test');
             return $rej if defined $rej and $rej ne '';
         }
 
@@ -1736,7 +1736,7 @@ sub filter_art {
 
         if ($config{block_mime_html} and not $gr{mime_html}) {
             # MIME encapsulated HTML (attached *.html file)
-            return reject('HTML file attachment', 'HTML')
+            return reject('HTML file attachment', 'HTML', 'html.attachment')
                 if $lch{'content-type'} =~ /multipart/
                 # The atomic group fixes the first "filename"/"file:" on a
                 # line, so a long line cannot backtrack quadratically; a
@@ -1751,14 +1751,15 @@ sub filter_art {
             # elements will be rejected.
 
             # MIME text/html without text/plain
-            return reject('HTML Multipart without Text/Plain.', 'HTML')
+            return reject('HTML Multipart without Text/Plain.', 'HTML',
+                'html.multipart_plain_missing')
                 if not $config{block_html_multipart}
                 and $lch{'content-type'} =~ /multipart/
                 and $hdr{__BODY__} =~ m#^Content-Type:[\t ]+text/html#imo
                 and not $hdr{__BODY__} =~ m#^Content-Type:[\t ]+text/plain#imo;
 
             # MIME HTML regardless of text/plain element
-            return reject('HTML Multipart', 'HTML')
+            return reject('HTML Multipart', 'HTML', 'html.multipart')
                 if $config{block_html_multipart}
                 and $lch{'content-type'} =~ /multipart/
                 and $hdr{__BODY__} =~ m#^Content-Type:[\t ]+text/html#imo;
@@ -1774,7 +1775,7 @@ sub filter_art {
         # Some consider <img> tags as a greater evil than other HTML.
         if ($config{block_html_images}
         and $lch{'content-type'} !~ m#text/plain#) {
-            return reject('HTML Image Tags', 'HTML')
+            return reject('HTML Image Tags', 'HTML', 'html.image')
             if $hdr{__BODY__} =~ /\<img$hws+src/i;
         };
 
@@ -2257,7 +2258,7 @@ sub filter_art {
         }
 
     # cancel messages ########################################################
-    } elsif ($hdr{Control} =~ /^$hws*cancel/) {
+    } elsif ($hdr{Control} =~ /^$hws*cancel/i) {
         foreach (@Path_Entries) {
             return reject("Cancel with $_ in path", 'Rogue cancel')
                 if exists $Bad_Cancel_Path{$_};
@@ -2276,7 +2277,7 @@ sub filter_art {
             if $gr{no_cancel} and not $hdr{Path} =~ /!cyberspam!/;
 
         if ($config{block_late_cancels}
-                and $hdr{Control} =~ /^cancel$hws+(.+)$/) {
+                and $hdr{Control} =~ /^cancel$hws+(.+)$/i) {
             return reject('Cancel for rejected article')
                 if $MIDhistory->check($1);
         }
@@ -2306,22 +2307,23 @@ sub filter_art {
         }
 
     # newgroup and rmgroup messages ##########################################
-    } elsif ($hdr{Control} =~ /^$hws*((?:new|rm)group)$hws+(.*)/) {
-        my $control_type = $1;
+    } elsif ($hdr{Control} =~ /^$hws*((?:new|rm)group)$hws+(.*)/i) {
+        # innd and controlchan accept the verb in any case.
+        my $control_type = lc $1;
         my $control_group = $2;
 
         if ($control_group
                 =~ /^(?:comp|misc|news|rec|soc|sci|humanities|talk)\./) {
             return reject("Big 8 $control_type message from wrong address",
-                    'Bad control message')
+                    'Bad control message', 'control.big8_source')
                 if $hdr{From} !~ /group-admin\@isc\.org/;
         }
 
         return reject("Unapproved $control_type message",
-            'Bad control message') if not $hdr{Approved};
+            'Bad control message', 'control.unapproved') if not $hdr{Approved};
 
         return reject("Newgroup for poison group $control_group",
-            'Bad control message')
+            'Bad control message', 'control.poison_group')
             if $control_type eq 'newgroup' and $config{poison_groups}
                 and $control_group =~ /$config{poison_groups}/o;
 
@@ -2335,13 +2337,14 @@ sub filter_art {
 
     # other control messages #################################################
     } elsif ($hdr{Control} =~ /^$hws*(\w+)(?:$hws+(.*))?/) {
-        my $control_type = $1;
+        my $control_type = lc $1;
         my $control_group = $2;
     
-        return reject("$control_type with Supersedes header")
+        return reject("$control_type with Supersedes header", undef, 'supersedes')
             if $hdr{Supersedes};
 
-        return reject("Obsolete $1 control message", 'Bad control message')
+        return reject("Obsolete $1 control message", 'Bad control message',
+            'control.obsolete')
             if $config{drop_useless_controls}
                 and $control_type =~ /^(sendsys|senduuname|version|whogets)$/;
         return reject("Unwanted $1 control message", 'Bad control message')
@@ -3186,7 +3189,7 @@ sub trusted_bypass_for_rule {
     return $config{trusted_bypass_binary}
         if $rule =~ /^(?:binary\.|policy\.binary)/;
     return $config{trusted_bypass_crosspost}
-        if $rule eq 'crosspost';
+        if $rule eq 'crosspost' or $rule eq 'crosspost.test';
     return $config{trusted_bypass_size}
         if $rule eq 'policy.size';
 
