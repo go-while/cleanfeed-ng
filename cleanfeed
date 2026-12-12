@@ -805,6 +805,11 @@ sub validate_configuration {
             if defined $config{$key} and $config{$key} !~ /\A\d+\z/;
     }
 
+    push @errors, 'anomaly_window must be at least 1 when anomaly_rate_enabled is 1'
+        if $config{anomaly_rate_enabled}
+        and defined $config{anomaly_window}
+        and $config{anomaly_window} =~ /\A0+\z/;
+
     for my $prefix (qw(MD5 PHL PHN PHR FSL)) {
         my ($cut, $ceil) = @config{"${prefix}RateCutoff", "${prefix}RateCeiling"};
         push @errors, "${prefix}RateCutoff must not exceed ${prefix}RateCeiling"
@@ -3387,7 +3392,8 @@ sub path_sanity_findings {
 }
 
 sub rate_anomaly_findings {
-    return () unless $config{anomaly_rate_enabled};
+    # anomaly_window is a divisor below; 0 must not kill filter_art().
+    return () unless $config{anomaly_rate_enabled} and $config{anomaly_window};
 
     my $bucket = int($now / $config{anomaly_window});
     my @findings;

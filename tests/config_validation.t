@@ -37,4 +37,15 @@ get_config();
 local $config{group_class_cache_enabled} = 2;
 ok(!validate_configuration(), 'group classification cache switch is boolean');
 
+get_config();
+local $config{anomaly_window} = 0;
+ok(!validate_configuration(), 'anomaly_window 0 is rejected while rate anomalies are on');
+ok(eval { my @f = rate_anomaly_findings(); 1 }, 'rate_anomaly_findings does not die on anomaly_window 0')
+    or diag $@;
+
+get_config();
+local $config{anomaly_rate_enabled} = 0;
+local $config{anomaly_window} = 0;
+ok(validate_configuration(), 'anomaly_window 0 is allowed while rate anomalies are off');
+
 done_testing();
