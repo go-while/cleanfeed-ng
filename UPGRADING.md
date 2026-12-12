@@ -28,7 +28,8 @@ version, and run `cleanfeed-admin.pl --check-config`.
 - `image_extensions` must match the whole file extension: `x.jpgexe` or
   `archive.pngzip` is no longer an image and is rejected as a misplaced
   binary in `image_allowed` groups. Local values meant as substrings must
-  list the full extensions.
+  list the full extensions. Entries match in any case (`JPE?G` allows
+  `x.jpg`), as the option's comment always said.
 - A regex option set to `''` (or `'0'`) now means "no entries" for
   `test_groups`, `adult_groups`, `not_adult_groups`, `faq_groups`,
   `ratio_exclude`, `local_approved_groups`, `phl_exempt`, `phr_exempt`,
@@ -38,9 +39,10 @@ version, and run `cleanfeed-admin.pl --check-config`.
   Regenerate every list it wrote since 2026.12.3-gw: those rules match
   nothing.
 - MIME parameters: every `name=` inside a Content-Type parameter that does
-  not parse (after a comment, in a stray quote) is no longer trusted, so
-  such a `multipart/signed` article is scanned as a whole. The
-  malformed-encoding audit reads the boundary the same way.
+  not parse (after a comment, with a comment before the `=`, in a stray
+  quote) is no longer trusted, so such a `multipart/signed` article is
+  scanned as a whole. The malformed-encoding audit reads the boundary the
+  same way, also when the Content-Type has extra spaces after the colon.
 - The local hook example (`examples/cleanfeed-local-hooks`) returns the
   reason instead of calling `reject()`; copies of the old example count
   and log each reject twice. Change `return reject($reason);` to
@@ -51,9 +53,9 @@ version, and run `cleanfeed-admin.pl --check-config`.
 - MIME parameters: in a `multipart/signed` article, a `boundary=` or
   `protocol=` parameter given twice, in RFC 2231 form (`boundary*=`,
   `boundary*0=`) or in a segment that does not parse is no longer trusted.
-  The article is then scanned without stripping the signed part, so a
-  malformed signed article that carries a binary-looking part may be
-  rejected as a binary.
+  The article is then scanned without stripping the detached signature
+  part, so a malformed signed article that carries a binary-looking part
+  may be rejected as a binary.
 
 ## 2026.12.3-gw
 
@@ -71,8 +73,9 @@ version, and run `cleanfeed-admin.pl --check-config`.
   effect; the REPOST checks listed under 2026.12.2-gw are gone again.
   Non-Big-8 newgroups claiming `group-admin@isc.org` or `tale@` are no
   longer rejected by cleanfeed; INN's `control.ctl` decides.
-- `anomaly_window => 0` is now a configuration error (it used to make
-  `filter_art` die, which turns Perl filtering off in innd).
+- `anomaly_window => 0` with `anomaly_rate_enabled` on is now a
+  configuration error (it used to make `filter_art` die, which turns Perl
+  filtering off in innd).
 - A single-part article declared as `Content-Disposition: attachment` with
   a Base64 or binary encoding (and not a text or message type) is now
   detected as a binary.

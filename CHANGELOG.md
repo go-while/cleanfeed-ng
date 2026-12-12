@@ -7,16 +7,19 @@ All notable changes to cleanfeed-ng are documented here.
 ### Fixed
 - A `multipart/signed` article could still hide a binary attachment
   behind a decoy boundary when a later `boundary=` followed a comment
-  (`(c) boundary=`) or a stray quote: every `name=` in a parameter that
-  does not parse, and in any unread rest of the header, is no longer
-  trusted, and the article is scanned as a whole.
+  (`(c) boundary=`, `(c)boundary=`), had a comment before its `=`
+  (`boundary(c)=`) or followed a stray quote: every `name=` in a
+  parameter that does not parse, and in any unread rest of the header,
+  is no longer trusted, and the article is scanned as a whole.
 - The malformed-encoding check now reads the multipart boundary like the
   binary checks do: an `x-boundary=` parameter no longer counts as a
   boundary, a quoted boundary is unquoted before it is searched for, and
-  a boundary given twice reports no `boundary_not_found`.
+  a boundary given twice reports no `boundary_not_found`. A Content-Type
+  with more than one space after the colon is checked too.
 - `image_extensions` must now match the whole file extension: a binary
   named `x.jpgexe` or `archive.pngzip` no longer counts as an image and
   is rejected as a misplaced binary in an `image_allowed` group.
+  Uppercase entries in `image_extensions` match too, as documented.
 - A regex list set to `''` now means "no entries" everywhere:
   `test_groups`, `adult_groups`, `not_adult_groups`, `faq_groups`,
   `ratio_exclude`, `local_approved_groups`, `phl_exempt`, `phr_exempt`,

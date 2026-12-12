@@ -23,9 +23,9 @@ the earlier changes.
 ## Behaviour changes to check before upgrading
 
 - A `multipart/signed` article with such a duplicated or RFC 2231
-  `boundary` parameter is now scanned without stripping the signed part,
-  so a malformed signed article that carries a binary-looking part may be
-  rejected as a binary.
+  `boundary` parameter is now scanned without stripping the detached
+  signature part, so a malformed signed article that carries a
+  binary-looking part may be rejected as a binary.
 
 ## Tests
 
