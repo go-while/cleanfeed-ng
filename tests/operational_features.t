@@ -21,6 +21,20 @@ $hdr{'Content-Type'}='text/plain'; delete $state{binary_scan_body}; $hdr{__BODY_
 @f=encoding_findings();
 is($f[0][0],'yenc.structure.missing_end','missing yend has granular rule');
 
+# The multipart boundary is the real top-level parameter, not a decoy.
+for my $case (['multipart/mixed; x-boundary="real"', 'mime.multipart.boundary_missing', 'x-boundary is not a boundary'],
+              ['multipart/mixed; x-boundary="zzz"; boundary="real"', '', 'x-boundary decoy before the boundary'],
+              ['multipart/mixed; boundary="re\al"', '', 'quoted boundary with a quoted-pair'],
+              ['multipart/mixed; boundary="gone"', 'mime.multipart.boundary_not_found', 'boundary absent from the body'],
+              ['multipart/mixed; boundary="zzz"; boundary="real"', '', 'boundary given twice is not trusted']) {
+    delete $state{binary_scan_body};
+    local $hdr{'Content-Type'} = $case->[0];
+    local $hdr{__BODY__} = "--real\nContent-Type: text/plain\n\nhi\n--real--\n";
+    my $got = join ',', grep { /^mime\.multipart\./ } map { $_->[0] } encoding_findings();
+    is($got, $case->[1], "multipart boundary: $case->[2]");
+}
+delete $state{binary_scan_body};
+
 delete $state{binary_scan_body};
 # In multipart yEnc, =ybegin size is the complete file and =yend size is this part.
 $hdr{__BODY__}="=ybegin part=2 total=20 line=128 size=488636416 name=x.bin\n=ypart begin=250001 end=500000\nabc\n=yend size=250000 part=2 pcrc32=12345678\n";
