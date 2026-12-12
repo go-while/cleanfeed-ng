@@ -2,18 +2,23 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
-## 2026.12.1-gw - go-while/cleanfeed-ng fork release
+## 2026.12.2-gw - go-while/cleanfeed-ng fork release
 
-Upstream 2026.10.1 plus the fixes below. Each fix is also a separate branch
-on github.com/go-while/cleanfeed-ng (`fix/pgp-smime-signature-not-binary`,
-and `fix/cf-*` based on it; `fix/cf-perl-526` on 2026.10.1). See `RELEASE-NOTES-2026.12.1-gw.md`, which lists the behaviour
-changes to check before upgrading.
+Replaces 2026.12.1-gw, which was tagged on 2026-12-12 and withdrawn.
+Upstream 2026.10.1 plus the fixes below. Most fixes are also separate
+branches on github.com/go-while/cleanfeed-ng (`fix/pgp-smime-signature-not-binary`,
+and `fix/cf-*` based on it; `fix/cf-perl-526` on 2026.10.1). See
+`RELEASE-NOTES-2026.12.2-gw.md`, which lists the behaviour changes to check
+before upgrading (CRLF checks, trusted lists, reason codes).
 
 ### Changed
 - Minimum Perl lowered from 5.38 to 5.26 (the version guard was the only
-  reason; nothing in the code needs newer than 5.10).
+  reason; nothing in the code needs newer than 5.10), also in
+  `tools/cleanfeed-benchmark.pl`.
 
 ### Added
+- `SECURITY.md` for the fork: private reports through GitHub Security
+  Advisories of go-while/cleanfeed-ng, and what counts as a vulnerability.
 - Go end-to-end tests in `tests/e2e` that run cleanfeed inside a real INN
   `innd`.
 
@@ -34,6 +39,8 @@ changes to check before upgrading.
   (`site.host`, `binary.*`).
 - The text-only byte profile classifies the article's current groups.
 - `header_line_exceeds_limit()` skips innd's `__*__` pseudo-headers.
+- A trusted bypass is counted and logged once per rule and article (the
+  short uuencode check and `is_binary()` both bypassed `binary.uuencode`).
 - PGP/MIME (RFC 3156) and S/MIME (RFC 8551) signed text articles are no
   longer rejected as `binary.mime` / `CF-BINARY-MIME` "misplaced binary".
   In a `multipart/signed` article whose `protocol` is

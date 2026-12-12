@@ -1,11 +1,15 @@
-# cleanfeed-ng 2026.12.1-gw release notes
+# cleanfeed-ng 2026.12.2-gw release notes
 
-`2026.12.1-gw` is a release of the go-while/cleanfeed-ng fork: upstream
+`2026.12.2-gw` is a release of the go-while/cleanfeed-ng fork: upstream
 `2026.10.1` plus the fixes below, on the fork's branch
-`integration/2026-12`. The `-gw` suffix marks the fork. Each fix is also a
-separate branch with its own tests, so single fixes can be picked:
-`fix/cf-perl-526` is based on upstream `2026.10.1`, all other `fix/cf-*`
-branches on `fix/pgp-smime-signature-not-binary`.
+`integration/2026-12`. The `-gw` suffix marks the fork. It replaces
+`2026.12.1-gw`, which was tagged on 2026-12-12 and withdrawn.
+
+Most fixes are also separate branches with their own tests, so single fixes
+can be picked: `fix/cf-perl-526` is based on upstream `2026.10.1`, all other
+`fix/cf-*` branches on `fix/pgp-smime-signature-not-binary`. The trusted
+bypass count and the benchmark Perl version are only on
+`integration/2026-12`.
 
 ## Fixes
 
@@ -24,7 +28,12 @@ branches on `fix/pgp-smime-signature-not-binary`.
 - Reject reasons name the rule for Bad_Hosts and binary rejects.
 - The text-only byte profile uses the article's current groups.
 - The header line length check skips innd's internal `__*__` fields.
-- Minimum Perl lowered from 5.38 to 5.26.
+- Minimum Perl lowered from 5.38 to 5.26 (also in
+  `tools/cleanfeed-benchmark.pl`).
+- A trusted bypass is counted and logged once per rule and article.
+
+`SECURITY.md` now describes how to report vulnerabilities privately to this
+fork, and what counts as one.
 
 ## Behaviour changes to check before upgrading
 
@@ -49,6 +58,21 @@ meant to) for LF bodies:
   `!resurrector!` Path: the Redundant REPOST (cache) check and the
   `cancel.<hex>.<word>@<word>.<tld>` form of the (ID) check now hit.
 
+Two more changes that operators see:
+
+- Trusted lists: a match on `Trusted_From`, `Trusted_Hosts`,
+  `Trusted_Paths` or `Trusted_Message_IDs` used to accept the article as
+  soon as one rule was bypassed. Now only the bypassed rule is skipped, and
+  the other checks (Bad_Body, Bad_URL, scoring, `local_filter_last` and so
+  on) still run. Trusted senders that relied on being exempt from
+  everything can see new rejects.
+- Reason codes: Bad_Hosts rejects are logged as `site.host` /
+  `CF-BAD-HOST` (was `site.path` / `CF-BAD-PATH`), and yEnc, uuencode and
+  raw Base64 rejects as `binary.yenc` / `CF-BINARY-YENC`,
+  `binary.uuencode` / `CF-BINARY-UUENCODE` and `binary.base64` /
+  `CF-BINARY-BASE64` (all were `binary.mime` / `CF-BINARY-MIME`). Update
+  log parsers and reports that match these names.
+
 ## Tests
 
 - Unit tests for every fix; each fix's test file fails on the code
@@ -61,7 +85,7 @@ meant to) for LF bodies:
 ## Upgrading
 
 Replace `cleanfeed` and reload the Perl filter (`ctlinnd reload filter.perl
-'cleanfeed-ng 2026.12.1-gw'`), or restart INN when changing the embedded
+'cleanfeed-ng 2026.12.2-gw'`), or restart INN when changing the embedded
 Perl. On the first article processed after the reload, confirm the runtime
-banner shows `version=2026.12.1-gw`. `cleanfeed.local` needs no change
+banner shows `version=2026.12.2-gw`. `cleanfeed.local` needs no change
 unless one of the behaviour changes above affects you.
