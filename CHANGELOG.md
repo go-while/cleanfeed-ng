@@ -2,6 +2,16 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
+## Unreleased
+
+### Fixed
+- `badurls_tool/badurl.py` wrote each generated rule with a trailing
+  `# count` or `# Manually included` note on the same line. Since
+  2026.12.3-gw regex list files keep the whole line as the expression,
+  so these rules matched nothing. Notes now go on their own comment
+  line above the rule. Regenerate every `bad_url_central` (or other
+  list) that badurl.py wrote since 2026.12.3-gw.
+
 ## 2026.12.4-gw - go-while/cleanfeed-ng fork release
 
 2026.12.3-gw plus the fixes below. See `RELEASE-NOTES-2026.12.4-gw.md`.

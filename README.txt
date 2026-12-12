@@ -499,7 +499,9 @@ Before use:
 Review every path and threshold in config.py. The supplied exclude_list,
 include_list and logfile_list files contain comments/examples only. Generated
 central lists should be reviewed before deployment, especially when a broad
-regular expression or low threshold is used.
+regular expression or low threshold is used. A bad_url_central written by an
+older badurl.py ends each rule with a "# count" note and matches nothing since
+2026.12.3-gw; regenerate it with this version.
 
 PERFORMANCE AND SAFETY
 ----------------------
