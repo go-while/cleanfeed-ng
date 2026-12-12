@@ -48,7 +48,7 @@ sub check_config {
 # --test-article reports the reason codes cleanfeed itself uses.
 {
     my $dir = tempdir(CLEANUP => 1);
-    my $path = join('!', map { "h$_.example" } 1 .. 101) . '!!x';
+    my $path = join('!', map { "h$_.example" } 1 .. 101) . '!x!';
     write_file("$dir/art", "Path: $path\nContent-Type: multipart/mixed\n\n"
         . "  begin 0644 a.bin\nM\nend\n");
     open my $fh, '-|', $^X, $admin, '--config-dir', $dir, '--test-article', "$dir/art"
