@@ -355,39 +355,6 @@ ok(!article_is_fully_excluded(['linux.debian.changes.devel', 'alt.test']),
     is(filter_art(), '', 'normal CRLF text with <= and => is accepted');
 }
 
-# The MIME HTML attachment check must stay linear on one long line with many
-# "filename" words, and still catch a real HTML attachment.
-{
-    my %mh = test_article_headers('comp.misc', '<mime-html-dos@example.invalid>');
-    $mh{'Content-Type'} = 'multipart/mixed; boundary="b"';
-    $mh{__BODY__} = "--b\nContent-Disposition: x" . ('filename' x 25000)
-        . "\n\nsee page.htm\n--b--\n";
-    $mh{__LINES__} = 5;
-    %hdr = %mh;
-    my $mh_res;
-    eval {
-        local $SIG{ALRM} = sub { die "mime html regex timed out\n" };
-        alarm 10;
-        $mh_res = filter_art();
-        alarm 0;
-    };
-    my $mh_err = $@;
-    alarm 0;
-    is($mh_err, '', 'long Content-Disposition line finishes within 10s alarm');
-    unlike($mh_res // '', qr/HTML file attachment/,
-        '.htm on a later line is not an HTML attachment');
-
-    %hdr = (test_article_headers('comp.misc', '<mime-html-hit@example.invalid>'),
-        'Content-Type' => 'multipart/mixed; boundary="b"',
-        __BODY__ => "--b\nContent-Type: text/plain\n\nhi\n--b\n"
-            . "Content-Type: text/html\n"
-            . "Content-Disposition: attachment; filename=\"page.html\"\n\n"
-            . "<p>hi</p>\n--b--\n",
-        __LINES__ => 10);
-    like(filter_art(), qr/HTML file attachment/,
-        'a real HTML file attachment is still rejected');
-}
-
 # The Base64 body preview: header with surrounding whitespace, decoded
 # prefix only.
 {

@@ -1,0 +1,88 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use Test::More;
+use FindBin;
+use File::Temp qw(tempdir);
+
+BEGIN {
+    $ENV{CLEANFEED_CONFIG_DIR} = '';
+    package INN;
+    sub syslog {
+        push @main::Captured_Syslog, [ @_ ];
+        return 1;
+    }
+    sub newsgroup { return '' }
+    sub addhist   { return 1 }
+    sub cancel    { return 1 }
+    sub filesfor  { return '' }
+    sub head      { return '' }
+
+    package INN::Config;
+    our $dontrejectfiltered = 0;
+    $INC{'INN/Config.pm'} = __FILE__;
+}
+
+package main;
+our (@Captured_Syslog, %hdr, %state, %config, %Peer_Policies,
+     %Hierarchy_Policies, %policy_rule_count, %policy_peer_count,
+     %policy_hierarchy_count, @groups, @followups, %status, %timer,
+     $MIDhistory, $MID_History_Reinit_Logged, $Runtime_Banner_Logged,
+     $INN_Dontrejectfiltered, $Study_Max_Lines_Configured,
+     $Local_Config_Loaded, $Local_Conf_Err,
+     $Last_Trim, $Last_Stats, $Last_Bad_Mtime_Check, $Last_Metrics_CSV,
+     $Do_Log, $now, $Start_Time, $Cleanfeed_Bootstrap_OK,
+     $Cleanfeed_Bootstrap_Error, $Cleanfeed_Bootstrap_Error_Logged,
+     %Prepared_Output_Directory, %Output_Path_Warning_Logged);
+
+do "$FindBin::Bin/../cleanfeed"
+    or die "Cannot load cleanfeed: " . ($@ || $!);
+
+$config{$_} = '' for qw(statfile html_statfile metrics_status_file
+                        metrics_csv_file debug_batch_directory);
+$Cleanfeed_Bootstrap_OK = 1;
+ensure_mid_history();
+
+# The MIME HTML attachment check (block_mime_html) on one long
+# Content-Disposition line with many "filename" words.  Before the fix the
+# two greedy .* backtracked over every "filename": about 17 s for this line
+# on Perl 5.40.
+require Time::HiRes;  # no import: cleanfeed in package main uses the core time()
+
+sub mime_article {
+    my ($id, $body) = @_;
+    return (
+        __BODY__ => $body,
+        __LINES__ => scalar(() = $body =~ /\n/g),
+        'Content-Transfer-Encoding' => '8bit',
+        'Content-Type' => 'multipart/mixed; boundary="b"',
+        'Injection-Info' => '', 'X-Trace' => '',
+        Path => 'news.example!not-for-mail',
+        Newsgroups => 'comp.misc', 'Followup-To' => '',
+        'Message-ID' => $id, 'NNTP-Posting-Host' => '',
+        From => 'tester@example.invalid', Subject => 'mime html test',
+    );
+}
+
+my $long = "Content-Disposition: x" . ('filename' x 60000);
+
+# The long line reaches the check: with ".htm" at its end it is rejected.
+%hdr = mime_article('<mh-reach@example.invalid>', "--b\n$long.htm\n\n--b--\n");
+my $t0 = Time::HiRes::time();
+like(filter_art(), qr/HTML file attachment/, 'long line with .htm at its end is an HTML attachment');
+ok(Time::HiRes::time() - $t0 < 2, 'matching long line is checked in under 2 seconds');
+
+# ".htm" only on a later line: no match, and no quadratic backtracking.
+%hdr = mime_article('<mh-dos@example.invalid>', "--b\n$long\n\nsee page.htm\n--b--\n");
+$t0 = Time::HiRes::time();
+my $res = filter_art();
+my $elapsed = Time::HiRes::time() - $t0;
+unlike($res, qr/HTML file attachment/, '.htm on a later line is not an HTML attachment');
+ok($elapsed < 2, sprintf('non-matching long line is checked in under 2 seconds (%.2fs)', $elapsed));
+
+%hdr = mime_article('<mh-hit@example.invalid>',
+    "--b\nContent-Type: text/plain\n\nhi\n--b\nContent-Type: text/html\n"
+    . "Content-Disposition: attachment; filename=\"page.html\"\n\n<p>hi</p>\n--b--\n");
+like(filter_art(), qr/HTML file attachment/, 'a real HTML file attachment is still rejected');
+
+done_testing();
