@@ -128,6 +128,26 @@ for my $case (@cases) {
     }
 }
 
+# Each control check reports its documented reason code, and the
+# Supersedes check does not take its code from the verb's spelling.
+my $approved = { Approved => 'admin@example.invalid' };
+my $supersedes = { Supersedes => '<old@example.invalid>' };
+for my $code_case (
+    [ 'newgroup comp.example.new', $approved, 'CF-CONTROL-BIG8-SOURCE' ],
+    [ 'rmgroup alt.example.old', {}, 'CF-CONTROL-UNAPPROVED' ],
+    [ 'newgroup alt.binaires.example', $approved, 'CF-CONTROL-POISON-GROUP' ],
+    [ 'version', {}, 'CF-CONTROL-OBSOLETE' ],
+    [ 'ihave <x@example.invalid>', {}, 'CF-CONTROL-INVALID' ],
+    [ 'checkgroups', $supersedes, 'CF-SUPERSEDES' ],
+    [ 'html', $supersedes, 'CF-SUPERSEDES' ],
+    [ 'md5', $supersedes, 'CF-SUPERSEDES' ],
+) {
+    my ($control, $extra, $code) = @$code_case;
+    like(filter_control($control, %$extra), qr/^\[\Q$code\E\] /,
+        "'$control'" . (%$extra ? ' with ' . join(',', keys %$extra) : '')
+        . " is $code");
+}
+
 # An unrelated control verb is still accepted whatever its case.
 is(filter_control('checkgroups'), '', 'checkgroups is accepted');
 is(filter_control('CheckGroups'), '', 'CheckGroups is accepted');

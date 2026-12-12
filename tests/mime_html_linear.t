@@ -85,4 +85,35 @@ ok($elapsed < 2, sprintf('non-matching long line is checked in under 2 seconds (
     . "Content-Disposition: attachment; filename=\"page.html\"\n\n<p>hi</p>\n--b--\n");
 like(filter_art(), qr/HTML file attachment/, 'a real HTML file attachment is still rejected');
 
+# Each HTML check reports its own documented reason code, not the
+# generic CF-HTML-ARTICLE.
+%hdr = mime_article('<mh-code-att@example.invalid>',
+    "--b\nContent-Type: text/plain\n\nhi\n--b\nContent-Type: text/html\n"
+    . "Content-Disposition: attachment; filename=\"page.html\"\n\n<p>hi</p>\n--b--\n");
+like(filter_art(), qr/^\[CF-HTML-ATTACHMENT\] HTML file attachment/,
+    'HTML file attachment is CF-HTML-ATTACHMENT');
+
+%hdr = mime_article('<mh-code-mp@example.invalid>',
+    "--b\nContent-Type: text/plain\n\nhi\n--b\nContent-Type: text/html\n\n<p>hi</p>\n--b--\n");
+like(filter_art(), qr/^\[CF-HTML-MULTIPART\] HTML Multipart$/,
+    'HTML multipart is CF-HTML-MULTIPART');
+
+{
+    local $config{block_html_multipart} = 0;
+    %hdr = mime_article('<mh-code-noplain@example.invalid>',
+        "--b\nContent-Type: text/html\n\n<p>only html</p>\n--b--\n");
+    like(filter_art(), qr/^\[CF-HTML-MULTIPART-NO-PLAIN\] HTML Multipart without/,
+        'HTML multipart without text/plain is CF-HTML-MULTIPART-NO-PLAIN');
+}
+
+%hdr = mime_article('<mh-code-img@example.invalid>',
+    "--b\nContent-Type: text/plain\n\nsee <img src=\"x.png\"> here\n--b--\n");
+like(filter_art(), qr/^\[CF-HTML-IMAGE\] HTML Image Tags/,
+    'HTML image tag is CF-HTML-IMAGE');
+
+%hdr = (mime_article('<mh-code-post@example.invalid>', "<p>html post</p>\n"),
+    'Content-Type' => 'text/html; charset=UTF-8');
+like(filter_art(), qr/^\[CF-HTML-ARTICLE\] HTML post/,
+    'text/html article is still CF-HTML-ARTICLE');
+
 done_testing();

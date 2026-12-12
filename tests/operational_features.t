@@ -1038,4 +1038,53 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
     is(injection_source_host(), 'news.example.it', 'X-Trace with only a host');
 }
 
+# The test-group crosspost checks report CF-CROSSPOST-TEST, and
+# trusted_bypass_crosspost still covers them as it did when they were
+# reported as the general crosspost rule.
+{
+    get_config();
+    $config{$_} = '' for qw(statfile html_statfile metrics_status_file
+                            metrics_csv_file debug_batch_directory);
+    $config{policy_enabled} = 0;
+    $config{long_line_mode} = 'off';
+    $config{malformed_encoding_check} = 0;
+    $config{binary_byte_profile_enabled} = 0;
+    $config{path_sanity_enabled} = 0;
+    $config{anomaly_rate_enabled} = 0;
+    $config{timer_info} = 0;
+    local %Peer_Policies = ();
+    local %Hierarchy_Policies = ();
+    local $Trusted_From_RE = qr/\btrusted\@example\.invalid\b/i;
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+    clear_group_class_cache();
+
+    my %test_xpost = (
+        From => 'poster@example.invalid',
+        Subject => 'test crosspost',
+        Path => 'peer.example!not-for-mail',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding' => '8bit',
+        __BODY__ => "Test crosspost body.\r\n",
+        __LINES__ => 1,
+    );
+    %hdr = (%test_xpost, Newsgroups => 'alt.test,comp.test,misc.test',
+        'Message-ID' => '<xpost-test-1@example.invalid>');
+    like(filter_art(),
+        qr/^\[CF-CROSSPOST-TEST\] Too many test groups in crosspost/,
+        'three test groups are CF-CROSSPOST-TEST');
+    %hdr = (%test_xpost, Newsgroups => 'alt.test,comp.a,comp.b,comp.c,comp.d',
+        'Message-ID' => '<xpost-test-2@example.invalid>');
+    like(filter_art(),
+        qr/^\[CF-CROSSPOST-TEST\] Excessively crossposted test article/,
+        'test group in a five-group crosspost is CF-CROSSPOST-TEST');
+
+    $config{trusted_bypass_crosspost} = 1;
+    %hdr = (%test_xpost, From => 'trusted@example.invalid',
+        Newsgroups => 'alt.test,comp.test,misc.test',
+        'Message-ID' => '<xpost-test-3@example.invalid>');
+    is(filter_art(), '',
+        'trusted_bypass_crosspost still bypasses the test-group crosspost checks');
+}
+
 done_testing();

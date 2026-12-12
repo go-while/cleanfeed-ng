@@ -9,6 +9,18 @@ All notable changes to cleanfeed-ng are documented here.
   innd does: `Control: Cancel <id>` or `Control: Newgroup comp.foo`
   skipped every cancel, newgroup/rmgroup, obsolete and ihave/sendme
   check, and innd still acted on them.
+- The HTML, test-group crosspost and newgroup/rmgroup/obsolete control
+  rejections now carry the reason codes `docs/REASON-CODES.md` lists for
+  them (`CF-HTML-ATTACHMENT`, `CF-HTML-MULTIPART-NO-PLAIN`,
+  `CF-HTML-MULTIPART`, `CF-HTML-IMAGE`, `CF-CROSSPOST-TEST`,
+  `CF-CONTROL-BIG8-SOURCE`, `CF-CONTROL-UNAPPROVED`,
+  `CF-CONTROL-POISON-GROUP`, `CF-CONTROL-OBSOLETE`) instead of the
+  generic `CF-HTML-ARTICLE`, `CF-CROSSPOST` and `CF-CONTROL-INVALID`.
+  Log matches, metrics and `rule=` names keyed on the generic codes
+  must be updated.  `trusted_bypass_crosspost` still covers the
+  test-group checks.  A Supersedes header on another control message is
+  reported as `CF-SUPERSEDES` whatever the control verb (a verb such as
+  `html` or `md5` used to pick an unrelated code).
 
 ## 2026.12.4-gw - go-while/cleanfeed-ng fork release
 
