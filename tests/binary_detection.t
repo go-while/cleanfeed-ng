@@ -109,6 +109,18 @@ like(classify(content_type => 'multipart/signed; protocol="application/pgp-signa
                     . "--s\nContent-Type: application/pgp-signature\n\n$pgp_sig--s--\n"),
      qr/^MIME binary part \(application\/zip\)/, 'binary attachment inside signed content is still detected');
 
+# A decoy boundary (in an x- parameter or inside a quoted value) must not
+# choose the "signature" part that the scan drops.
+my $decoy_body = "--decoy\nContent-Type: text/plain\n\nhi\n"
+    . "--decoy\nContent-Type: application/pgp-signature\n\n"
+    . "--real\nContent-Type: application/octet-stream; name=\"x.exe\"\n"
+    . "Content-Transfer-Encoding: base64\n\nQUJDRA==\n--real--\n--decoy--\n";
+for my $ct ('multipart/signed; protocol="application/pgp-signature"; x-boundary="decoy"; boundary="real"',
+            'multipart/signed; protocol="application/pgp-signature"; micalg="pgp-sha256; boundary=decoy"; boundary="real"') {
+    like(classify(content_type => $ct, body => $decoy_body),
+         qr/^MIME binary part/, "decoy boundary does not hide the attachment: $ct");
+}
+
 like(classify(content_type => 'multipart/mixed; boundary="x"',
               body => "--x\nContent-Type: text/plain\n\nhi\n"
                     . "--x\nContent-Type: application/pgp-signature; name=\"x.asc\"\nContent-Transfer-Encoding: base64\n\nQUJDRA==\n--x--\n"),
