@@ -51,7 +51,7 @@ func TestBaselinePGPAndSMIME(t *testing.T) {
 	s.AssertFilterHealthy(t)
 }
 
-// TestTrustedBypass verifies fix/cf-trusted-bypass (finding #3): a Trusted_From article that
+// TestTrustedBypass verifies fix/cf-trusted-bypass: a Trusted_From article that
 // bypasses emp.md5 under trusted_bypass_scoring => 1 still runs Bad_Body when
 // trusted_bypass_content => 0, and a clean bypassed article increments accepted metrics.
 func TestTrustedBypass(t *testing.T) {
@@ -98,7 +98,7 @@ func TestTrustedBypass(t *testing.T) {
 	}
 }
 
-// TestSupersedesSource verifies fix/cf-supersedes-source (finding #4): distinct IPv4 posting
+// TestSupersedesSource verifies fix/cf-supersedes-source: distinct IPv4 posting
 // hosts do not collide on a shared "..." bucket, and digit-only IPv6 hosts are counted.
 func TestSupersedesSource(t *testing.T) {
 	requireFix(t, "fix/cf-supersedes-source")
@@ -151,7 +151,7 @@ func TestSupersedesSource(t *testing.T) {
 	s.AssertFilterHealthy(t)
 }
 
-// TestHeaderLineBody verifies fix/cf-header-line-body (finding #1) plus the shared check that
+// TestHeaderLineBody verifies fix/cf-header-line-body plus the shared check that
 // a real 20 KiB header line is rejected with CF-HEADER-LINE-LONG.
 func TestHeaderLineBody(t *testing.T) {
 	t.Run("header_20k_and_body_20k", func(t *testing.T) {
@@ -204,7 +204,7 @@ func TestHeaderLineBody(t *testing.T) {
 	})
 }
 
-// TestByteProfileTextOnly verifies fix/cf-byte-profile-text-only (finding #2): under
+// TestByteProfileTextOnly verifies fix/cf-byte-profile-text-only: under
 // binary_byte_profile_scope => 'text-only', each article is judged on its own groups with no
 // stale %gr carryover from the previous article.
 func TestByteProfileTextOnly(t *testing.T) {
@@ -256,8 +256,7 @@ func TestByteProfileTextOnly(t *testing.T) {
 }
 
 // TestMimeAttachment runs the shared omitted-Content-Type and hostile/malformed MIME checks
-// on every branch (catching round-0 findings X6/X7 on fix/cf-mime-attachment until fixed),
-// and gates the benign text-attachment checks on fix/cf-mime-attachment.
+// on every branch, and gates the benign text-attachment checks on fix/cf-mime-attachment.
 func TestMimeAttachment(t *testing.T) {
 	s := NewSite(t, SiteOptions{
 		LocalConfig: withConfig(
@@ -284,9 +283,8 @@ func TestMimeAttachment(t *testing.T) {
 		s.AssertRejected(t, id, loadFixture(t, "mime_omitted_ct_b64.art", id), "CF-BINARY-MIME")
 	})
 
-	// Hostile/malformed MIME cases (round-0 findings X6/X7): rejected on 282bf3d,
-	// fail on the initial fix/cf-mime-attachment commit until folded headers and stray "--x"
-	// lines inside part headers are handled.
+	// Hostile/malformed MIME cases: folded part headers and stray "--x" lines inside
+	// part headers must not hide an attachment from the check.
 	t.Run("hostile_folded_content_disposition", func(t *testing.T) {
 		id := msgID(t)
 		s.AssertRejected(t, id, loadFixture(t, "mime_folded_cd_omitted_ct.art", id), "CF-BINARY-MIME")
@@ -305,7 +303,7 @@ func TestMimeAttachment(t *testing.T) {
 	s.AssertFilterHealthy(t)
 }
 
-// TestURLGate verifies fix/cf-url-gate (finding #9): a banned URL past 16 KiB (inside
+// TestURLGate verifies fix/cf-url-gate: a banned URL past 16 KiB (inside
 // external_regex_body_bytes => 65536) triggers bad_url and bad_url_central scoring.
 func TestURLGate(t *testing.T) {
 	requireFix(t, "fix/cf-url-gate")
@@ -347,7 +345,7 @@ func TestURLGate(t *testing.T) {
 	s.AssertFilterHealthy(t)
 }
 
-// TestCounterCap verifies fix/cf-counter-cap (finding #10): once policy_max_peer_counters or
+// TestCounterCap verifies fix/cf-counter-cap: once policy_max_peer_counters or
 // policy_max_hierarchy_counters is reached, existing counters keep incrementing while new keys
 // are not added.
 func TestCounterCap(t *testing.T) {
@@ -410,7 +408,7 @@ func TestCounterCap(t *testing.T) {
 	}
 }
 
-// TestReasonCodes verifies fix/cf-reason-codes (finding #11): Bad_Hosts emits CF-BAD-HOST and
+// TestReasonCodes verifies fix/cf-reason-codes: Bad_Hosts emits CF-BAD-HOST and
 // misplaced yEnc, uuencode, raw Base64, and MIME binaries emit their specific CF-BINARY-* codes.
 func TestReasonCodes(t *testing.T) {
 	requireFix(t, "fix/cf-reason-codes")
@@ -477,7 +475,7 @@ func TestReasonCodes(t *testing.T) {
 	s.AssertFilterHealthy(t)
 }
 
-// TestRawBase64CRLF verifies fix/cf-raw-base64-crlf (X11): wire-format CRLF raw Base64
+// TestRawBase64CRLF verifies fix/cf-raw-base64-crlf: wire-format CRLF raw Base64
 // bodies exceeding max_base64_lines are detected and rejected by is_binary().
 func TestRawBase64CRLF(t *testing.T) {
 	requireFix(t, "raw-base64-crlf")

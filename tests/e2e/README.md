@@ -19,8 +19,8 @@ interpreter) in an isolated scratch directory, install `cleanfeed` as
 
 ## Running on a test host
 
-Run only on a test host with stock Debian `inn2` (or a source INN build) and Go
-1.26+, never on the workstation.
+Run only on a disposable test host with stock Debian `inn2` (or a source INN
+build) and Go 1.26+.
 
 Both running as user `news` (e.g. via `runuser -u news -- ...`) and running as
 `root` are supported: INN tools (`makedbz`, `innd`) drop privileges to user

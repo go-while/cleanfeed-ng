@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run the cleanfeed-ng real-innd Go e2e suite on a test host.
-# Must be executed on an INN test host (e.g. inntest-123..126), never on the workstation.
+# Run it on a disposable INN test host: the suite starts its own innd.
 set -eu
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)

@@ -380,7 +380,7 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
     is($status{accepted}, $accepted_before + 1,
         'trusted scoring bypass still increments accepted counter');
 
-    # X4: With block_all_binaries=1 and trusted_bypass_binary=1, a trusted
+    # With block_all_binaries=1 and trusted_bypass_binary=1, a trusted
     # misplaced binary must be counted as bypassed once, not twice.
     $config{do_scoring_filter} = 0;
     $config{block_binaries} = 1;
@@ -424,7 +424,7 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
     is(($policy_rule_count{'trusted.bypass'} || 0) - $bypass_before, 1,
         'short uuencode check and is_binary() bypass of binary.uuencode counts once');
 
-    # X3: apply_policy_engine() in reject mode must evaluate subsequent
+    # apply_policy_engine() in reject mode must evaluate subsequent
     # matches when an earlier match is bypassed for a trusted source.
     $config{block_binaries} = 0;
     $config{block_all_binaries} = 0;

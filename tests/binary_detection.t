@@ -309,7 +309,7 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
         ),
         '', 'base64 text/plain body with 7bit text/x-patch attachment stays accepted by filter_art');
 
-    # M1: non-standard Content-Type (outside text/*, message/*, multipart/*)
+    # non-standard Content-Type (outside text/*, message/*, multipart/*)
     # with attachment disposition and base64 encoding must still be rejected.
     like($filter_mime->(
             mid => '<mime-nonstd-ct@example.invalid>',
@@ -324,7 +324,7 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
         qr/^\[CF-BINARY-MIME\]/,
         'base64 attachment with non-standard Content-Type (binary/octet-stream) is rejected as CF-BINARY-MIME');
 
-    # M2: attachment whose delimiter falls in the binary_scan_body() gap while
+    # attachment whose delimiter falls in the binary_scan_body() gap while
     # its omitted-Content-Type headers lie in the tail must still be detected.
     {
         local $config{binary_scan_bytes} = 2048;
@@ -354,7 +354,7 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
             ),
             '', 'large multipart text article without tail attachment headers is accepted');
 
-        # N1: scan-gap tail path must also reject non-standard Content-Type attachments.
+        # scan-gap tail path must also reject non-standard Content-Type attachments.
         my $nonstd_att = "Content-Type: binary/octet-stream; name=\"x.bin\"\r\n"
             . "Content-Disposition: attachment; filename=\"x.bin\"\r\n"
             . "Content-Transfer-Encoding: base64\r\n\r\n"
@@ -370,7 +370,7 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
             'non-standard Content-Type attachment in scan tail after gap-omitted delimiter is rejected as CF-BINARY-MIME');
     }
 
-    # M3: x-boundary parameter must not shadow the real boundary parameter.
+    # x-boundary parameter must not shadow the real boundary parameter.
     is($filter_mime->(
             mid => '<mime-xboundary-decoy@example.invalid>',
             content_type => 'multipart/mixed; x-boundary="decoy"; boundary="real"',
@@ -380,7 +380,7 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
         ),
         '', 'x-boundary parameter decoy does not shadow real boundary parameter');
 
-    # T2: quoted-pair in quoted boundary parameter is unescaped before splitting.
+    # quoted-pair in quoted boundary parameter is unescaped before splitting.
     is($filter_mime->(
             mid => '<mime-quoted-pair-boundary@example.invalid>',
             content_type => 'multipart/mixed; boundary="a\\+b"',
@@ -390,7 +390,7 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
         ),
         '', 'quoted-pair in MIME boundary parameter is unescaped before splitting');
 
-    # N3: boundary= inside an earlier parameter's quoted value must not be selected.
+    # boundary= inside an earlier parameter's quoted value must not be selected.
     like($filter_mime->(
             mid => '<mime-quoted-decoy-boundary@example.invalid>',
             content_type => 'multipart/mixed; name="note; boundary=decoy"; boundary=real',
@@ -509,7 +509,7 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
             "See http://example.invalid/x for details.\r\n", Subject => 'CHECK THIS LINK'),
         '', 'non-URL-only CRLF body does not receive OnlyURL score');
 
-    # R1: Redundant REPOST (ID) check must strip CR from Message-ID lines in CRLF bodies.
+    # Redundant REPOST (ID) check must strip CR from Message-ID lines in CRLF bodies.
     $config{do_scoring_filter} = 0;
     my $repost_crlf = "Repost notice.\r\n========= WAS CANCELLED BY =======:\r\n"
         . "Message-ID: <cancel.0123456789AB.abcdefgh\@abcdefgh.com>\r\n";
