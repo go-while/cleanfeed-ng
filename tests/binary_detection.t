@@ -118,7 +118,10 @@ my $decoy_body = "--decoy\nContent-Type: text/plain\n\nhi\n"
 for my $ct ('multipart/signed; protocol="application/pgp-signature"; x-boundary="decoy"; boundary="real"',
             'multipart/signed; protocol="application/pgp-signature"; micalg="pgp-sha256; boundary=decoy"; boundary="real"',
             'multipart/signed; protocol="application/pgp-signature"; boundary="decoy"; boundary="real"',
-            'multipart/signed; protocol="application/pgp-signature"; boundary=decoy; protocol="text/plain"; boundary=real') {
+            'multipart/signed; protocol="application/pgp-signature"; boundary=decoy; protocol="text/plain"; boundary=real',
+            "multipart/signed; protocol=\"application/pgp-signature\"; boundary=\"decoy\"; boundary*=us-ascii''real",
+            'multipart/signed; protocol="application/pgp-signature"; boundary="decoy"; boundary*0="real"',
+            'multipart/signed; protocol="application/pgp-signature"; boundary="decoy"; boundary="real" extra') {
     like(classify(content_type => $ct, body => $decoy_body),
          qr/^MIME binary part/, "decoy boundary does not hide the attachment: $ct");
 }
