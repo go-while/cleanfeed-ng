@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-use 5.038;
+use 5.026;
 use strict;
 use warnings;
 use Benchmark qw(cmpthese);

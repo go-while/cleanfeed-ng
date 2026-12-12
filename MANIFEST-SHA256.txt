@@ -22,4 +22,4 @@ dc7c75c1f42410a0417df5c86eaebb58eab0803c34818c349a6425b2cc8b378f  ./samples/trus
 690ca85254a8fe2543291688341ee1883eba785be193f04f9f11ba21265640bc  ./samples/trusted_message_ids
 79e2124304796fdc1f9938e91881866d3a4742a52e13185bcc539669e1107693  ./samples/trusted_paths
 71f52ac1e5661ebed4628ae1b05eec60baca01cb77ccf21fa6060474f450b2c4  ./tools/cleanfeed-audit-analyzer.py
-f2d1f18f41220f6363ca11608cfcae479c358f6ccbdf11e8dc5ff6539f2372e1  ./tools/cleanfeed-benchmark.pl
+b483cc00770fbbbcd8c14691d275f59e804ee76ed13acb0e84b749612ac598e7  ./tools/cleanfeed-benchmark.pl
