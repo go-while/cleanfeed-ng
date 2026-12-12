@@ -71,7 +71,7 @@ emitted by `policy_log_event()`.
 | `header.from` | `CF-BAD-FROM` | From matched configured/historical rejection logic. |
 | `body.pattern` | `CF-BAD-BODY` | Body matched a configured bad-body expression. |
 | `body.url` | `CF-BAD-URL` | URL/domain scoring or rejection logic identified a bad URL. |
-| `supersedes` | `CF-SUPERSEDES` | Excessive Supersedes rate/threshold logic matched. |
+| `supersedes` | `CF-SUPERSEDES` | Excessive Supersedes rate/threshold logic matched, or a cancel or other control message carried a Supersedes header. |
 | `control` | `CF-CONTROL` | Generic historical control-message rejection. |
 | `scoring` | `CF-SCORING` | Historical scoring threshold rejected the article. |
 | `message_id` | `CF-MESSAGE-ID` | Message-ID history/check logic rejected the article. |

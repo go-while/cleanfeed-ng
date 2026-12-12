@@ -11,6 +11,40 @@ After any upgrade: replace `cleanfeed`, reload the Perl filter
 changing the embedded Perl, confirm the runtime banner shows the new
 version, and run `cleanfeed-admin.pl --check-config`.
 
+## Unreleased
+
+- Reason codes: HTML, test-group crosspost and control-message rejects
+  now carry their specific codes (`CF-HTML-ATTACHMENT`,
+  `CF-HTML-MULTIPART-NO-PLAIN`, `CF-HTML-MULTIPART`, `CF-HTML-IMAGE`,
+  `CF-CROSSPOST-TEST`, `CF-CONTROL-BIG8-SOURCE`, `CF-CONTROL-UNAPPROVED`,
+  `CF-CONTROL-POISON-GROUP`, `CF-CONTROL-OBSOLETE`) instead of
+  `CF-HTML-ARTICLE`, `CF-CROSSPOST` and `CF-CONTROL-INVALID`. A Supersedes
+  header on a control message other than a cancel is `CF-SUPERSEDES`
+  whatever the verb. Update log parsers, metrics and `rule=` matches.
+- Control messages are checked whatever the case of their verb
+  (`Control: Cancel`, `Newgroup`), as innd acts on them; such articles
+  can now be rejected by the cancel and newgroup/rmgroup checks.
+- `image_extensions` must match the whole file extension: `x.jpgexe` or
+  `archive.pngzip` is no longer an image and is rejected as a misplaced
+  binary in `image_allowed` groups. Local values meant as substrings must
+  list the full extensions.
+- A regex option set to `''` (or `'0'`) now means "no entries" for
+  `test_groups`, `adult_groups`, `not_adult_groups`, `faq_groups`,
+  `ratio_exclude`, `local_approved_groups`, `phl_exempt`, `phr_exempt`,
+  `bad_nph_hosts`, `supersedes_exempt` and `poison_groups`; before, it
+  matched every group or host.
+- `badurls_tool/badurl.py` writes notes on their own comment lines.
+  Regenerate every list it wrote since 2026.12.3-gw: those rules match
+  nothing.
+- MIME parameters: every `name=` inside a Content-Type parameter that does
+  not parse (after a comment, in a stray quote) is no longer trusted, so
+  such a `multipart/signed` article is scanned as a whole. The
+  malformed-encoding audit reads the boundary the same way.
+- The local hook example (`examples/cleanfeed-local-hooks`) returns the
+  reason instead of calling `reject()`; copies of the old example count
+  and log each reject twice. Change `return reject($reason);` to
+  `return $reason;` in your copy.
+
 ## 2026.12.4-gw
 
 - MIME parameters: in a `multipart/signed` article, a `boundary=` or
