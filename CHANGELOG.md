@@ -2,6 +2,21 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
+## 2026.12.4-gw - go-while/cleanfeed-ng fork release
+
+2026.12.3-gw plus the fixes below. See `RELEASE-NOTES-2026.12.4-gw.md`.
+
+### Fixed
+- A `multipart/signed` article could still hide a binary attachment
+  behind a decoy boundary: a `boundary=` or `protocol=` parameter given
+  twice, in RFC 2231 form (`boundary*=`, `boundary*0=`) or in a segment
+  that does not parse is no longer trusted, and the article is scanned
+  as a whole.
+
+### Documentation
+- `bad_cancel_paths` also applies to articles with a Supersedes header;
+  `bot.signature` is no longer emitted by the stock filter.
+
 ## 2026.12.3-gw - go-while/cleanfeed-ng fork release
 
 2026.12.2-gw plus the removals and fixes below. See
