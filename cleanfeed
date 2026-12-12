@@ -1732,8 +1732,11 @@ sub filter_art {
             # MIME encapsulated HTML (attached *.html file)
             return reject('HTML file attachment', 'HTML')
                 if $lch{'content-type'} =~ /multipart/
-                and ($hdr{__BODY__} =~ /^Content-Disposition:.*filename.*\.html?/imo
-                or $hdr{__BODY__} =~ /^Content-Base:.*file:.*\.html?/imo);
+                # The atomic group fixes the first "filename"/"file:" on a
+                # line, so a long line cannot backtrack quadratically; a
+                # ".htm" after any later one also follows the first one.
+                and ($hdr{__BODY__} =~ /^Content-Disposition:(?>[^\n]*?filename)[^\n]*\.html?/im
+                or $hdr{__BODY__} =~ /^Content-Base:(?>[^\n]*?file:)[^\n]*\.html?/im);
 
             # Only one of the following two subsections can be applied,
             # depending on the state of config{block_html_multipart}.  If it's
