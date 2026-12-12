@@ -35,7 +35,7 @@ sub cfng_local_match {
 
     saveart($bucket, $reason);
     return '' if $CFNG_LOCAL_AUDIT_ONLY;
-    return reject($reason);
+    return $reason;
 }
 
 sub local_filter_first {

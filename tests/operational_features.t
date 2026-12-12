@@ -1076,4 +1076,91 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
     is(injection_source_host(), 'news.example.it', 'X-Trace with only a host');
 }
 
+# badurl.py output must load with the one-regex-per-line reader: a note after
+# the expression would become part of it.
+SKIP: {
+    my ($python) = grep { -x } map { "$_/python3" } split /:/, ($ENV{PATH} // '');
+    skip 'python3 not found; badurls_tool output not checked', 3 if not $python;
+    my $dir = tempdir(CLEANUP => 1);
+    open my $in, '<', "$FindBin::Bin/../badurls_tool/badurl.py" or die $!;
+    my $tool = do { local $/; <$in> };
+    close $in;
+    my %files = (
+        'badurl.py' => $tool,
+        'config.py' => "dbfile = '$dir/test.db'\nlook_in_headers = False\n"
+            . "regex = 'http://(x+)'\nthreshold = 500\nminimum_hits = 5\n"
+            . "expire_hours = 672\nfilelist = '$dir/logfile_list'\n"
+            . "exclude = '$dir/exclude_list'\ninclude = '$dir/include_list'\n"
+            . "hashlength = 1000\nelement_boundary = ''\n"
+            . "textfile = '$dir/bad_url_central'\nregex_safe = True\n"
+            . "text_header = '# test output'\n",
+        logfile_list => '', exclude_list => '',
+        include_list => "manual-tool.example\n",
+    );
+    for my $name (keys %files) {
+        open my $fh, '>', "$dir/$name" or die "$name: $!";
+        print $fh $files{$name};
+        close $fh;
+    }
+    my $ran = 1;
+    for my $args (['--insert', 'spam-tool.example'], []) {
+        open my $ph, '-|', $python, "$dir/badurl.py", @$args or die $!;
+        my $out = do { local $/; <$ph> };
+        close $ph;
+        if ($?) { $ran = 0; diag("badurl.py @$args: exit $?\n$out"); }
+    }
+    ok($ran, 'badurl.py inserted a hit and wrote bad_url_central');
+    local $main::config_dir = $dir;
+    my $re = '';
+    read_regex('bad_url_central', \$re);
+    is($re, 'manual\-tool\.example|spam\-tool\.example',
+        'badurl.py writes each expression alone on its line');
+    like('see http://spam-tool.example/offer', qr/$HTTP\S*($re)/i,
+        'generated bad_url_central matches the counted URL');
+}
+
+# The local hook example returns a reason; filter_art() rejects it once.
+{
+    my $dir = tempdir(CLEANUP => 1);
+    open my $in, '<', "$FindBin::Bin/../examples/cleanfeed-local-hooks/cleanfeed.local.example" or die $!;
+    my $code = do { local $/; <$in> };
+    close $in;
+    $code =~ s/^my \$CFNG_LOCAL_AUDIT_ONLY = 1;$/my \$CFNG_LOCAL_AUDIT_ONLY = 0;/m
+        or die 'audit switch not found';
+    open my $out, '>', "$dir/cleanfeed.local" or die $!;
+    print $out $code;
+    close $out;
+
+    no warnings qw(once redefine);
+    local (*local_filter_first, *local_filter_bot, *local_filter_last,
+        *local_filter_reject, *cfng_local_match);
+    local $main::config_dir = $dir;
+    get_config();
+    $config{$_} = '' for qw(statfile html_statfile metrics_status_file
+        metrics_csv_file debug_batch_directory);
+    $config{$_} = 0 for qw(policy_enabled malformed_encoding_check
+        binary_byte_profile_enabled path_sanity_enabled anomaly_rate_enabled
+        block_late_cancels do_md5 do_phl do_phn do_phr do_fsl
+        do_scoring_filter timer_info);
+    $config{long_line_mode} = 'off';
+    $Runtime_Banner_Logged = 1;
+    $Last_Trim = $Last_Stats = $Last_Bad_Mtime_Check = time;
+
+    my $before = $status{rejected} || 0;
+    %hdr = (
+        From => 'poster@example.invalid',
+        Subject => 'Local hook example test',
+        Newsgroups => 'comp.misc',
+        'Message-ID' => '<local-hook-1@example.invalid>',
+        Path => 'peer.example!not-for-mail',
+        'X-Newsreader' => 'AspNNTP 1.0 (Alan)',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        __BODY__ => "Ordinary body text.\r\n",
+        __LINES__ => 1,
+    );
+    like(filter_art() // '', qr/^\[CF-[^\]\s]+\] Historical AspNNTP campaign: Alan\z/,
+        'example hook match gives one reject code and the reason once');
+    is(($status{rejected} || 0) - $before, 1, 'example hook match counts one reject');
+}
+
 done_testing();

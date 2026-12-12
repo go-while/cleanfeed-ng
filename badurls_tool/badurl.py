@@ -315,7 +315,8 @@ def ProcessLogfiles():
             hit = hit[1:-1]
         elif config.regex_safe:
             hit = RegexSafe(hit)
-        badurl.write("%-40s # Manually included\n" % (hit,))
+        # Cleanfeed reads one whole regex per line: notes go above it.
+        badurl.write("# Manually included\n%s\n" % (hit,))
         print("%-40s Manually included" % (hit,))
 
     # Next process everything not Manually included.
@@ -329,7 +330,7 @@ def ProcessLogfiles():
             #else:
             #    entry = hit
             if not inc and not exc:
-                badurl.write("%-40s # %d\n" % (hit, count))
+                badurl.write("# %d\n%s\n" % (count, hit))
                 print("%-40s %d" % (hit, count))
             elif inc and not exc:
                 badurl.write("#%-39s # %d Matches manual list\n" % (hit, count))

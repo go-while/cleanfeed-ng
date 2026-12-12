@@ -23,6 +23,17 @@ All notable changes to cleanfeed-ng are documented here.
   `bad_nph_hosts`, `supersedes_exempt` and `poison_groups` (newgroup
   control check) no longer match every group or host, or reuse an
   unrelated earlier pattern, when left empty.
+- `badurls_tool/badurl.py` wrote each generated rule with a trailing
+  `# count` or `# Manually included` note on the same line. Since
+  2026.12.3-gw regex list files keep the whole line as the expression,
+  so these rules matched nothing. Notes now go on their own comment
+  line above the rule. Regenerate every `bad_url_central` (or other
+  list) that badurl.py wrote since 2026.12.3-gw.
+- The local hook example `examples/cleanfeed-local-hooks` called
+  `reject()` itself when its audit switch was off; Cleanfeed then
+  rejected the returned text again, so each match was counted and
+  logged twice and the reason carried two reject codes. The hooks now
+  return the plain reason.
 
 ## 2026.12.4-gw - go-while/cleanfeed-ng fork release
 
