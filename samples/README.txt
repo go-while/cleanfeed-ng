@@ -37,7 +37,8 @@ bad_body
     dangerous external rule file; use narrowly scoped expressions.
 
 bad_cancel_paths
-    Exact Path tokens from which user-generated cancel messages are rejected.
+    Exact Path tokens from which user-generated cancel messages and
+    Supersedes articles are rejected.
     INN2 remains responsible for Cancel-Lock/Cancel-Key verification.
 
 bad_from

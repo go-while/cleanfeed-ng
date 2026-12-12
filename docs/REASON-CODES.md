@@ -80,7 +80,7 @@ emitted by `policy_log_event()`.
 | `site.host` | `CF-BAD-HOST` | Posting/injection host matched a deny rule. |
 | `header.reply_to` | `CF-BAD-REPLY-TO` | Reply-To matched a deny rule. |
 | `header.sender` | `CF-BAD-SENDER` | Sender matched a deny rule. |
-| `bot.signature` | `CF-BOT-SIGNATURE` | Historical bot/software signature matched. |
+| `bot.signature` | `CF-BOT-SIGNATURE` | Historical bot/software signature matched. No longer emitted by the stock filter; kept for local hooks. |
 | `html.attachment` | `CF-HTML-ATTACHMENT` | HTML attachment forbidden by policy. |
 | `html.multipart_plain_missing` | `CF-HTML-MULTIPART-NO-PLAIN` | HTML multipart lacks a text/plain alternative. |
 | `html.multipart` | `CF-HTML-MULTIPART` | Multipart HTML forbidden by policy. |

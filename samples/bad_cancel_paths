@@ -1,9 +1,10 @@
 # bad_cancel_paths
 # ================
-# Exact Path tokens, not regular expressions, checked only for cancel control
-# messages.  A cancel is rejected when any token of its Path is exactly equal
-# to an entry (case-sensitive).  Whitespace separates entries; # starts a
-# comment.  Cancel-Lock and Cancel-Key verification stays in INN.
+# Exact Path tokens, not regular expressions, checked for cancel control
+# messages and for articles with a Supersedes header.  Such an article is
+# rejected when any token of its Path is exactly equal to an entry
+# (case-sensitive).  Whitespace separates entries; # starts a comment.
+# Cancel-Lock and Cancel-Key verification stays in INN.
 #
 # Exact untrusted injection token:
 # reader.untrusted-peer.example
