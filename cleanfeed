@@ -3406,7 +3406,7 @@ sub path_sanity_findings {
 
 sub rate_anomaly_findings {
     # anomaly_window is a divisor below; 0 must not kill filter_art().
-    return () unless $config{anomaly_rate_enabled} and $config{anomaly_window};
+    return () unless $config{anomaly_rate_enabled} and ($config{anomaly_window} || 0) > 0;
 
     my $bucket = int($now / $config{anomaly_window});
     my @findings;
