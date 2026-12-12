@@ -1,0 +1,85 @@
+# Upgrading cleanfeed-ng (go-while fork, 2026.12.x-gw)
+
+Behaviour changes operators should check before upgrading, newest release
+first. Each section lists what changed against the release before it; when
+upgrading from upstream `2026.10.1`, read every section. Fixes that only
+remove wrong behaviour are in `CHANGELOG.md` and the `RELEASE-NOTES-*.md`
+files.
+
+After any upgrade: replace `cleanfeed`, reload the Perl filter
+(`ctlinnd reload filter.perl 'cleanfeed-ng <version>'`) or restart INN when
+changing the embedded Perl, confirm the runtime banner shows the new
+version, and run `cleanfeed-admin.pl --check-config`.
+
+## 2026.12.4-gw
+
+- MIME parameters: in a `multipart/signed` article, a `boundary=` or
+  `protocol=` parameter given twice, in RFC 2231 form (`boundary*=`,
+  `boundary*0=`) or in a segment that does not parse is no longer trusted.
+  The article is then scanned without stripping the signed part, so a
+  malformed signed article that carries a binary-looking part may be
+  rejected as a binary.
+
+## 2026.12.3-gw
+
+- Regex list files (`bad_from`, `bad_subject`, `bad_body`, `bad_url*`,
+  `trusted_*`) are read one whole expression per line. Only lines that
+  start with `#` are comments. Split lines that hold several
+  space-separated expressions, and move `# comments` to lines of their
+  own; `--check-config` warns about ` #` in a rule.
+- Injecting hosts with a two-letter label (`.de`, `.fr`, `.uk`, ...) are
+  now read from `Injection-Info` / `X-Trace` instead of falling back to the
+  first Path host. Check `%Peer_Policies`, `trusted_hosts` and
+  `bad_nph_hosts` entries for such peers.
+- Signature checks for bots and spam tools of the late 1990s and early
+  2000s are removed. `block_extra_reposts` is still accepted but has no
+  effect; the REPOST checks listed under 2026.12.2-gw are gone again.
+  Non-Big-8 newgroups claiming `group-admin@isc.org` or `tale@` are no
+  longer rejected by cleanfeed; INN's `control.ctl` decides.
+- `anomaly_window => 0` is now a configuration error (it used to make
+  `filter_art` die, which turns Perl filtering off in innd).
+- A single-part article declared as `Content-Disposition: attachment` with
+  a Base64 or binary encoding (and not a text or message type) is now
+  detected as a binary.
+- The statfile and the HTML report no longer list Supersedes keys (poster
+  hosts and IP addresses), only their number.
+- `bad_paths`, `bad_cancel_paths`, `bad_adult_paths`, `bad_hosts` and
+  `bad_hosts_central` hold exact tokens (as the code always matched them);
+  `--check-config` now warns about regex syntax in them.
+
+## 2026.12.2-gw
+
+innd passes article bodies with CRLF line ends. Four body checks never
+matched those lines before; they do now:
+
+- Raw Base64 line count (`max_base64_lines`, default 150): misplaced raw
+  Base64 is now rejected as a binary in groups that do not allow
+  binaries. The count includes base64 lines inside MIME parts, so a
+  multipart article with a base64-encoded text part longer than
+  `max_base64_lines` lines (about 11 KB) is rejected too. Raise
+  `max_base64_lines` if your text groups carry such articles.
+- Short uuencoded html/htm/exe/text/txt/url check: it never matched before
+  and now applies in every group, binary groups included. "UUencoded html"
+  is rejected as `html.article` / `CF-HTML-ARTICLE`, the other forms as
+  `binary.uuencode` / `CF-BINARY-UUENCODE`.
+- OnlyURL: with the scoring filter on, a body of under 3 lines that is a
+  single URL now gets the OnlyURL score.
+- `block_extra_reposts` REPOST checks started to hit (removed again in
+  2026.12.3-gw).
+
+Also:
+
+- PGP/MIME and S/MIME signatures are no longer rejected as misplaced
+  binaries.
+- Trusted lists (`Trusted_From`, `Trusted_Hosts`, `Trusted_Paths`,
+  `Trusted_Message_IDs`) skip only the rule they bypass; the other checks
+  (Bad_Body, Bad_URL, scoring, `local_filter_last`, ...) still run.
+  Trusted senders that relied on being exempt from everything can see new
+  rejects.
+- Reason codes: Bad_Hosts rejects are `site.host` / `CF-BAD-HOST` (was
+  `site.path` / `CF-BAD-PATH`); yEnc, uuencode and raw Base64 rejects are
+  `binary.yenc` / `CF-BINARY-YENC`, `binary.uuencode` /
+  `CF-BINARY-UUENCODE` and `binary.base64` / `CF-BINARY-BASE64` (all were
+  `binary.mime` / `CF-BINARY-MIME`). Update log parsers and reports.
+- A From or Subject of "0" is no longer rejected as malformed.
+- Minimum Perl is 5.26 (was 5.38).
