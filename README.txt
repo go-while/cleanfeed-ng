@@ -578,7 +578,10 @@ Diagnostics and fleet consistency:
 The fingerprint covers the release identifier and the names, lengths and
 contents of loaded cleanfeed.local and list files, including comments.
 A list refresh leaves pending cleanfeed.local edits out. If a replacement
-regex fails validation, the previous rule and its digest stay in use.
+regex list (trusted_*, bad_from, bad_subject, bad_body, bad_url*) fails
+validation, the previous rules and their digest stay in use; a token list
+(bad_paths, bad_cancel_paths, bad_adult_paths, bad_hosts*) that cannot be
+read is loaded empty and left out of the fingerprint.
 Compare fingerprints only across installations using the same format.
 
 Standalone administration tool:

@@ -339,7 +339,8 @@ for my $guard (0, 1) {
     ok($MIDhistory->check($hdr{'Message-ID'}), "$code records current ID");
     ok(-s $config{metrics_status_file}, "$code publishes due metrics");
     $MIDhistory->{history}{old} = time - 7200;
-    filter_art();
+    $hdr{'Message-ID'} = "<maintenance-$guard-2\@example.invalid>";
+    like(filter_art(), qr/^\[$code\]/, "$code rejects a second article");
     ok($MIDhistory->check('old'), "$code skips trim inside interval");
 }
 

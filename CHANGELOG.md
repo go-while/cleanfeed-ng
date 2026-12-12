@@ -4,7 +4,10 @@ All notable changes to cleanfeed-ng are documented here.
 
 ## Unreleased
 
-- Check image permission once per destination and honor `bad_bin` for images.
+- Check image permission once per destination and honor `bad_bin` for
+  images: an image crossposted to a group matching `bad_bin` (by default
+  `.d` discussion groups such as `alt.binaries.pictures.d`) is now
+  rejected as `CF-BINARY-IMAGE`.
 - Keep history cleanup and status updates running during continuous guard
   or policy rejections.
 - Disable policy-scoped byte profiling when `policy_enabled` is off.

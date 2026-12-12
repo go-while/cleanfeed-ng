@@ -11,6 +11,24 @@ After any upgrade: replace `cleanfeed`, reload the Perl filter
 changing the embedded Perl, confirm the runtime banner shows the new
 version, and run `cleanfeed-admin.pl --check-config`.
 
+## Unreleased
+
+- Images: every destination must allow images or binaries, and a
+  destination matching `bad_bin` allows neither. An image posted or
+  crossposted to `alt.binaries.pictures.d` (default `bad_bin` matches
+  `.d` groups) is now rejected as `CF-BINARY-IMAGE`, and so is a photo
+  crossposted to a text group and a group matching both `bin_allowed` and
+  `image_allowed` (such as `alt.binaries.pictures.misc`).
+- The configuration fingerprint uses a new format: every fingerprint
+  changes once, even with an unchanged configuration. Compare servers
+  only once they all run this release.
+- `badurls_tool/badurl.py` keeps the last scanned line per log. In an
+  existing database whose entries for a log have already expired, the
+  first scan treats the whole current log as expired; later appends count
+  normally.
+- With `policy_enabled => 0`, the byte-profile check in its default
+  `policy` scope no longer applies peer or hierarchy policies.
+
 ## 2026.12.5-gw
 
 - Reason codes: HTML, test-group crosspost, Big 8 source, unapproved,
