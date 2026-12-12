@@ -2450,7 +2450,8 @@ sub set_binary_extension {
 # using the unmodified body, so a large payload labelled as a signature is
 # still caught there.
 # Top-level parameters of a Content-Type value: lowercased name => value,
-# quoted values unescaped; the first occurrence of a name wins.
+# quoted values unescaped.  A name given twice maps to undef: mail clients
+# disagree on which one wins, so neither may be trusted.
 sub mime_ct_params {
     my ($ct) = @_;
     my %params;
@@ -2459,7 +2460,7 @@ sub mime_ct_params {
         if ($ct =~ m{\G\s*;\s*([^\s=;]+)\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^";\s]+))\s*(?:\([^()]*\)\s*)*(?=;|\z)}gc) {
             my ($name, $qval, $tval) = (lc $1, $2, $3);
             my $value = defined $qval ? $qval =~ s/\\(.)/$1/gr : $tval;
-            $params{$name} = $value unless exists $params{$name};
+            $params{$name} = exists $params{$name} ? undef : $value;
         } elsif ($ct =~ m{\G\s*;(?:[^;"]|"(?:\\.|[^"\\])*")*}gc) {
             # Skip a parameter that does not parse (a comment, an empty or
             # odd value) and go on with the next one.
