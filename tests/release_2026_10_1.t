@@ -26,7 +26,7 @@ our (@Captured_Syslog, %hdr, %state, %config, @groups, @followups, %status,
 do "$FindBin::Bin/../cleanfeed"
     or die "Cannot load cleanfeed: " . ($@ || $!);
 
-is($cleanfeed_ng_version, '2026.10.1', 'runtime uses the October 2026 CalVer release');
+is($cleanfeed_ng_version, '2026.12.1-gw', 'runtime uses the December 2026 go-while fork release');
 
 # Jesse Rehmer regression: union classifications must not be subtracted from
 # fupcnt.  Newsgroups can contain meow/topic groups that are absent from an
@@ -92,7 +92,7 @@ for my $file (qw(cleanfeed.stats cleanfeed.html cleanfeed.status cleanfeed.csv))
 open my $sf, '<', "$dir/cleanfeed.status" or die $!;
 my $status_text = do { local $/; <$sf> };
 close $sf;
-like($status_text, qr/^cleanfeed_version=2026\.10\.1$/m,
+like($status_text, qr/^cleanfeed_version=\Q$cleanfeed_ng_version\E$/m,
     'key/value status immediately reports the running version');
 like($status_text, qr/^runtime_warning_phn_aggressive=1$/m,
     'key/value status exposes phn_aggressive warning');
@@ -102,7 +102,7 @@ like($status_text, qr/^runtime_warning_dontrejectfiltered=1$/m,
 open my $hf, '<', "$dir/cleanfeed.html" or die $!;
 my $html = do { local $/; <$hf> };
 close $hf;
-like($html, qr/cleanfeed-ng 2026\.10\.1/, 'HTML status immediately reports the running version');
+like($html, qr/cleanfeed-ng \Q$cleanfeed_ng_version\E/, 'HTML status immediately reports the running version');
 like($html, qr/phn_aggressive=1 enables legacy PHN rejection/, 'HTML contains phn_aggressive warning');
 like($html, qr/dontrejectfiltered is enabled/, 'HTML contains dontrejectfiltered warning');
 

@@ -1,7 +1,8 @@
 cleanfeed-ng
 ============
 
-Current release: 2026.10.1
+Current release: 2026.12.1-gw (go-while/cleanfeed-ng fork; upstream 2026.10.1
+plus the fixes in RELEASE-NOTES-2026.12.1-gw.md)
 Minimum Perl: 5.26
 
 cleanfeed-ng is a maintained continuation of Cleanfeed for INN transit filtering.
@@ -11,7 +12,8 @@ VERSIONING
 cleanfeed-ng uses Calendar Versioning (CalVer): YYYY.MM.N, where N starts at 1
 and increments for each release in the same calendar month. Optional development
 suffixes are -alN, -beN and -rcN. Historical July 2026 tags retain their
-published names; the current October release is 2026.10.1.
+published names; the October release is 2026.10.1. A -gw suffix marks a
+release of the go-while/cleanfeed-ng fork.
 
 2026.10.1 CORRECTNESS AND OPERATIONS
 ------------------------------------
@@ -170,7 +172,7 @@ the news.err facility as an early-startup fallback. Example:
 A successful load reports the actual embedded interpreter in the one-time
 runtime banner:
 
-  filter: cleanfeed-ng runtime version=2026.10.1 perl=v5.38.2 \
+  filter: cleanfeed-ng runtime version=2026.12.1-gw perl=v5.38.2 \
   initialization=ok ...
 
 Check /var/log/news/news.err, the journal and the system log after any failed

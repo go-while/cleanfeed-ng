@@ -2,9 +2,38 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
-## Unreleased
+## 2026.12.1-gw - go-while/cleanfeed-ng fork release
+
+Upstream 2026.10.1 plus the fixes below. Each fix is also a separate branch
+on github.com/go-while/cleanfeed-ng (`fix/pgp-smime-signature-not-binary`,
+and `fix/cf-*` based on it; `fix/cf-perl-526` on 2026.10.1). See `RELEASE-NOTES-2026.12.1-gw.md`, which lists the behaviour
+changes to check before upgrading.
+
+### Changed
+- Minimum Perl lowered from 5.38 to 5.26 (the version guard was the only
+  reason; nothing in the code needs newer than 5.10).
+
+### Added
+- Go end-to-end tests in `tests/e2e` that run cleanfeed inside a real INN
+  `innd`.
 
 ### Fixed
+- The angle-bracket bot regex is linear; a crafted article with a long run
+  of CRs could stall `innd` for seconds.
+- MIME attachments without a Content-Type are checked one part at a time.
+- CRLF line ends are handled in the raw Base64, uuencode, OnlyURL and REPOST
+  checks. These checks now fire inside innd; see the release notes.
+- A trusted-list match no longer skips the remaining checks.
+- Supersedes rate limiting keeps IP-literal posting-host keys intact.
+- Peer and hierarchy counters keep counting existing keys at the key cap.
+- A From or Subject of "0" is no longer rejected as malformed.
+- Missing `|` separators in the scoring wordlists are added.
+- `bad_url` checks use the `external_regex_body()` window like the other
+  body regexes.
+- Bad_Hosts and detected-binary rejects pass explicit rule names
+  (`site.host`, `binary.*`).
+- The text-only byte profile classifies the article's current groups.
+- `header_line_exceeds_limit()` skips innd's `__*__` pseudo-headers.
 - PGP/MIME (RFC 3156) and S/MIME (RFC 8551) signed text articles are no
   longer rejected as `binary.mime` / `CF-BINARY-MIME` "misplaced binary".
   In a `multipart/signed` article whose `protocol` is

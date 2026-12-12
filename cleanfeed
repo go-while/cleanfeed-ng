@@ -95,7 +95,8 @@ $MODE ||= 'inn';
 # cleanfeed-ng uses Calendar Versioning: YYYY.MM.N, where N is the
 # sequential release number in that calendar month. Optional development
 # suffixes (-alN, -beN, -rcN) may be used before a stable release.
-$cleanfeed_ng_version = '2026.10.1';
+# A -gw suffix marks a release of the go-while/cleanfeed-ng fork.
+$cleanfeed_ng_version = '2026.12.1-gw';
 # Backward-compatible internal alias used by metrics and fingerprints.
 $cleanfeed_maintenance_version = $cleanfeed_ng_version;
 
