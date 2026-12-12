@@ -977,6 +977,30 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
         qr/^\[CF-BINARY-MIME\]/,
         'misplaced multipart application/x-uuencode MIME part rejects with CF-BINARY-MIME');
 
+    # image_extensions must match the whole file extension: x.jpgexe is
+    # not an image and stays a misplaced binary in an image_allowed group.
+    like($make_art->(
+            groups => 'rec.photo.pictures',
+            mid => '<rc-pic-jpgexe@example.invalid>',
+            body => "=ybegin line=128 size=4 name=x.jpgexe\nabcd\n=yend size=4\n",
+        ),
+        qr/^\[CF-BINARY-YENC\]/,
+        'yEnc x.jpgexe in an image_allowed group is a misplaced binary');
+    like($make_art->(
+            groups => 'rec.photo.pictures',
+            mid => '<rc-pic-pngzip@example.invalid>',
+            body => "begin 644 archive.pngzip\n" . ($uu_line x 4) . "end\n",
+        ),
+        qr/^\[CF-BINARY-UUENCODE\]/,
+        'uuencoded archive.pngzip in an image_allowed group is a misplaced binary');
+    is($make_art->(
+            groups => 'rec.photo.pictures',
+            mid => '<rc-pic-jpg@example.invalid>',
+            body => "=ybegin line=128 size=4 name=x.jpg\nabcd\n=yend size=4\n",
+        ),
+        '',
+        'yEnc x.jpg in an image_allowed group is accepted as an image');
+
     $config{block_all_binaries} = 1;
     like($make_art->(
             groups => 'alt.binaries.misc',
