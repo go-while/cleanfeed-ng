@@ -2,6 +2,19 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
+## Unreleased
+
+### Fixed
+- A `multipart/signed` article could still hide a binary attachment
+  behind a decoy boundary when a later `boundary=` followed a comment
+  (`(c) boundary=`) or a stray quote: every `name=` in a parameter that
+  does not parse, and in any unread rest of the header, is no longer
+  trusted, and the article is scanned as a whole.
+- The malformed-encoding check now reads the multipart boundary like the
+  binary checks do: an `x-boundary=` parameter no longer counts as a
+  boundary, a quoted boundary is unquoted before it is searched for, and
+  a boundary given twice reports no `boundary_not_found`.
+
 ## 2026.12.4-gw - go-while/cleanfeed-ng fork release
 
 2026.12.3-gw plus the fixes below. See `RELEASE-NOTES-2026.12.4-gw.md`.
