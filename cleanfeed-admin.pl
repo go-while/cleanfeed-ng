@@ -45,6 +45,8 @@ for my $f (@files) {
     next;
   }
   for my $r (@rules) {
+    push @warnings, "$f rule '$r' contains ' #': the rest of the line is part of the regex, not a comment"
+        if $r =~ /\s#/;
     push @errors, "$f contains executable regex code" if $r =~ /\(\?\??\{/;
     push @warnings, "$f contains a very long rule (".length($r)." chars)" if length($r)>4096;
     my $ok=eval { qr/$r/; 1 }; push @errors, "$f invalid regex '$r': $@" unless $ok;

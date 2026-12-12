@@ -35,6 +35,16 @@ sub check_config {
         'a plain host name is not reported');
 }
 
+# A " #" in a regex list line is part of the regex now: warn about it.
+{
+    my $dir = tempdir(CLEANUP => 1);
+    write_file("$dir/bad_subject", "^Offer [0-9]+\$  # old trailing comment\n^Plain\$\n");
+    my $out = check_config($dir);
+    like($out, qr/bad_subject rule '\^Offer \[0-9\]\+\$  # old trailing comment' contains ' #'/,
+        'a trailing comment in a regex file is reported');
+    unlike($out, qr/'\^Plain\$' contains/, 'a rule without " #" is not reported');
+}
+
 # --test-article reports the reason codes cleanfeed itself uses.
 {
     my $dir = tempdir(CLEANUP => 1);
