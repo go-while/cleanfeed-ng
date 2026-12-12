@@ -25,7 +25,8 @@ Source of the historical examples:
    consistently unwanted.
 
 The file uses Cleanfeed's established local-hook globals and helpers:
-`%hdr`, `@groups`, `@followups`, `$localfeed`, `saveart()` and `reject()`.
+`%hdr`, `@groups`, `@followups`, `$state{localfeed}` (set from
+`local_flag_localfeed()`), `saveart()` and `reject()`.
 It does not modify Postfilter-NG policy.
 
 ## Included examples

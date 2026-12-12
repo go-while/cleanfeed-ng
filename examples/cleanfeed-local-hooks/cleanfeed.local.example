@@ -40,7 +40,7 @@ sub cfng_local_match {
 
 sub local_filter_first {
     # Historical forged-approval protection for locally injected articles.
-    if ($CFNG_ENABLE_FORGED_APPROVAL && $localfeed && $hdr{Approved}) {
+    if ($CFNG_ENABLE_FORGED_APPROVAL && $state{localfeed} && $hdr{Approved}) {
         for my $group (@groups) {
             next if $group =~ /^(?:alt|news\.admin\.net-abuse)\./;
             return cfng_local_match(
