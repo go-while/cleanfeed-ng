@@ -71,10 +71,10 @@ if ($article) {
   my %h; my $last=''; for my $l(split(/\r?\n/,$head||'')){ if($l=~/^[ \t]/&&$last){$h{$last}.=' '.$l;next} if($l=~/^([^:]+):\s*(.*)$/){$last=$1;$h{$last}=$2;} }
   my @m;
   push @m,'CF-BINARY-YENC' if $body =~ /(?:^|\n)\s*=ybegin\b/i;
-  push @m,'CF-BINARY-UUENCODE' if $body =~ /(?:^|\n)begin\s+[0-7]{3}\s+\S+/i;
+  push @m,'CF-BINARY-UUENCODE' if $body =~ /(?:^|\n)[ \t]*begin[ \t]+[0-7]{3,4}[ \t]+\S+/i;
   push @m,'CF-BINARY-MIME' if ($h{'Content-Type'}||'') =~ m{^(?:application|audio|video|image|model|font)/}i;
-  push @m,'CF-MALFORMED-ENCODING' if ($h{'Content-Type'}||'') =~ /^multipart\//i && ($h{'Content-Type'}||'') !~ /boundary\s*=/i;
-  my $max=0; for(split(/\n/,$body,-1)){ $max=length($_) if length($_)>$max; } push @m,'CF-LONG-LINE' if $max>1048576;
+  push @m,'CF-MIME-BOUNDARY-MISSING' if ($h{'Content-Type'}||'') =~ /^multipart\//i && ($h{'Content-Type'}||'') !~ /boundary\s*=/i;
+  my $max=0; for(split(/\n/,$body,-1)){ $max=length($_) if length($_)>$max; } push @m,'CF-BODY-LINE-LONG' if $max>1048576;
   my @path_raw=split(/!/,$h{Path}||'',-1); my @path; my $bad_empty=0;
   for my $i (0..$#path_raw) {
     if ($path_raw[$i] eq '') {
@@ -83,7 +83,9 @@ if ($article) {
     }
     push @path,$path_raw[$i];
   }
-  push @m,'CF-PATH-SANITY' if @path>100 || $bad_empty || grep { length($_)>255 } @path;
+  push @m,'CF-PATH-HOP-COUNT' if @path>100;
+  push @m,'CF-PATH-EMPTY-TOKEN' if $bad_empty;
+  push @m,'CF-PATH-TOKEN-LENGTH' if grep { length($_)>255 } @path;
   print "Article: $article\nResult: ",(@m?'MATCH':'NO LIGHTWEIGHT MATCH'),"\n";
   print "Matches:\n  $_\n" for @m;
   print "Note: this standalone command exercises lightweight structural signatures; the authoritative result is produced by cleanfeed inside INN with the complete configuration and history state.\n";

@@ -35,4 +35,21 @@ sub check_config {
         'a plain host name is not reported');
 }
 
+# --test-article reports the reason codes cleanfeed itself uses.
+{
+    my $dir = tempdir(CLEANUP => 1);
+    my $path = join('!', map { "h$_.example" } 1 .. 101) . '!!x';
+    write_file("$dir/art", "Path: $path\nContent-Type: multipart/mixed\n\n"
+        . "  begin 0644 a.bin\nM\nend\n");
+    open my $fh, '-|', $^X, $admin, '--config-dir', $dir, '--test-article', "$dir/art"
+        or die "cannot run $admin: $!";
+    my $out = do { local $/; <$fh> };
+    close $fh;
+    like($out, qr/^  CF-BINARY-UUENCODE$/m, 'indented uuencode with a 4-digit mode');
+    like($out, qr/^  CF-MIME-BOUNDARY-MISSING$/m, 'multipart without boundary');
+    like($out, qr/^  CF-PATH-HOP-COUNT$/m, 'too many Path hops');
+    like($out, qr/^  CF-PATH-EMPTY-TOKEN$/m, 'empty Path token');
+    unlike($out, qr/CF-(?:MALFORMED-ENCODING|LONG-LINE|PATH-SANITY)\b/, 'no codes cleanfeed does not use');
+}
+
 done_testing();
