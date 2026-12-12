@@ -530,4 +530,15 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
         '', 'resurrector REPOST is no longer rejected');
 }
 
+# A single-part attachment declared only in the top-level headers.
+is(classify(content_disposition => 'attachment; filename="x.exe"', cte => 'base64',
+            body => "TVqQAAMAAAAEAAAA\n"),
+   'MIME attachment', 'top-level attachment without Content-Type is detected');
+is(classify(content_type => 'x-unknown/thing', content_disposition => 'attachment', cte => 'binary',
+            body => "abc\n"),
+   'MIME attachment', 'top-level attachment with a non-media Content-Type is detected');
+is(classify(content_type => 'text/plain', content_disposition => 'attachment; filename="notes.txt"',
+            cte => 'base64', body => "aGVsbG8K\n"),
+   0, 'top-level text attachment is not a binary');
+
 done_testing();

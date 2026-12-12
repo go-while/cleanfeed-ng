@@ -2510,6 +2510,17 @@ sub mime_binary_type {
         return 'MIME binary';
     }
 
+    # A single-part attachment declared only by its top-level headers, with no
+    # (or a non-media) Content-Type.
+    if ($top_ct !~ m{^\s*(?:text|message|multipart)/}i
+        and $top_cd =~ /^\s*attachment\b/i
+        and $top_ce =~ /^\s*(?:base64|binary)\s*$/i) {
+        if ($top_cd =~ /\bfilename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i) {
+            set_binary_extension(defined $1 ? $1 : $2);
+        }
+        return 'MIME attachment';
+    }
+
     # Multipart bodies carry their own MIME headers.  Only classify a part as
     # binary when its declared media type is non-text, or it is explicitly an
     # attachment with a filename and a binary transfer encoding.
