@@ -124,6 +124,9 @@ for my $ct ('multipart/signed; protocol="application/pgp-signature"; x-boundary=
             'multipart/signed; protocol="application/pgp-signature"; boundary="decoy"; boundary="real" extra',
             'multipart/signed; protocol="application/pgp-signature"; boundary="decoy"; (c) boundary="real"',
             'multipart/signed; protocol="application/pgp-signature"; boundary="decoy"; x=1"; boundary="real"',
+            'multipart/signed; protocol="application/pgp-signature"; boundary="decoy"; (c)boundary="real"',
+            'multipart/signed; protocol="application/pgp-signature"; boundary="decoy"; boundary(c)="real"',
+            'multipart/signed; protocol="application/pgp-signature"; boundary="decoy"; (c)boundary(c)="real"',
             'multipart/signed; protocol="application/pgp-signature"; boundary="decoy"; x="1; boundary=real') {
     like(classify(content_type => $ct, body => $decoy_body),
          qr/^MIME binary part/, "decoy boundary does not hide the attachment: $ct");

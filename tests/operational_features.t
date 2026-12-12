@@ -26,7 +26,10 @@ for my $case (['multipart/mixed; x-boundary="real"', 'mime.multipart.boundary_mi
               ['multipart/mixed; x-boundary="zzz"; boundary="real"', '', 'x-boundary decoy before the boundary'],
               ['multipart/mixed; boundary="re\al"', '', 'quoted boundary with a quoted-pair'],
               ['multipart/mixed; boundary="gone"', 'mime.multipart.boundary_not_found', 'boundary absent from the body'],
-              ['multipart/mixed; boundary="zzz"; boundary="real"', '', 'boundary given twice is not trusted']) {
+              ['multipart/mixed; boundary="zzz"; boundary="real"', '', 'boundary given twice is not trusted'],
+              # innd strips only one space after the colon.
+              ['  multipart/mixed; boundary="gone"', 'mime.multipart.boundary_not_found', 'leading whitespace before the type'],
+              [' multipart/mixed', 'mime.multipart.boundary_missing', 'leading whitespace, no boundary']) {
     delete $state{binary_scan_body};
     local $hdr{'Content-Type'} = $case->[0];
     local $hdr{__BODY__} = "--real\nContent-Type: text/plain\n\nhi\n--real--\n";
@@ -1014,6 +1017,17 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
         ),
         '',
         'yEnc x.jpg in an image_allowed group is accepted as an image');
+    {
+        # image_extensions is not case sensitive; file_extension is lowercase.
+        local $config{image_extensions} = 'JPE?G|PNG';
+        is($make_art->(
+                groups => 'rec.photo.pictures',
+                mid => '<rc-pic-jpg-uc@example.invalid>',
+                body => "=ybegin line=128 size=4 name=x.jpg\nabcd\n=yend size=4\n",
+            ),
+            '',
+            'uppercase image_extensions still allow x.jpg');
+    }
 
     $config{block_all_binaries} = 1;
     like($make_art->(
