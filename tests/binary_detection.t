@@ -530,6 +530,16 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
         '', 'resurrector REPOST is no longer rejected');
 }
 
+# A parameter that does not parse must not hide a later protocol/boundary.
+for my $ct ('multipart/signed; x-odd=; protocol="application/pgp-signature"; boundary="s"',
+            'multipart/signed; protocol="application/pgp-signature" (detached); boundary="s"',
+            'multipart/signed; micalg=pgp-sha256 extra; protocol="application/pgp-signature"; boundary="s"') {
+    is(classify(content_type => $ct,
+                body => "--s\nContent-Type: text/plain\n\nSigned.\n"
+                      . "--s\nContent-Type: application/pgp-signature\n\n$pgp_sig--s--\n"),
+       0, "signed text with an odd parameter is not a binary: $ct");
+}
+
 # A single-part attachment declared only in the top-level headers.
 is(classify(content_disposition => 'attachment; filename="x.exe"', cte => 'base64',
             body => "TVqQAAMAAAAEAAAA\n"),
