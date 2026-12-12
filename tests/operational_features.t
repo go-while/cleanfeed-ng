@@ -35,6 +35,18 @@ $hdr{__BODY__}="=ybegin line=128 size=250000 name=x.bin\nabc\n=yend size=250000 
 @f=encoding_findings();
 is(scalar(@f),0,'valid single-part sizes accepted');
 
+# Short Base64 bodies are payloads too; plain text is not.
+for my $case (["VGhhbmtzIQ0K\n", 0, 'short Base64 body'], ["0JRhIQ0K\r\n", 0, 'short Base64 body with CRLF'],
+              ["QQ==\n", 0, 'one-byte Base64 body'], ["Thanks, see you!\n", 1, 'plain text under base64']) {
+    delete $state{binary_scan_body};
+    local $hdr{'Content-Type'} = 'text/plain';
+    local $hdr{'Content-Transfer-Encoding'} = 'base64';
+    local $hdr{__BODY__} = $case->[0];
+    my $missing = grep { $_->[0] eq 'mime.base64.payload_missing' } encoding_findings();
+    is($missing, $case->[1], "payload_missing: $case->[2]");
+}
+delete $state{binary_scan_body};
+
 $config{path_sanity_enabled}=1; $config{path_max_hops}=2; $hdr{Path}='a!b!c';
 @f=path_sanity_findings();
 is($f[0][0],'path.hop_count','excessive path hops have granular rule');

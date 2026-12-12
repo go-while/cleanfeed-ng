@@ -3208,7 +3208,8 @@ sub encoding_findings {
         }
     }
     if ($cte =~ /^\s*base64\s*$/i
-        && $scan !~ /(?:^|\n)[A-Za-z0-9+\/]{16,}={0,2}\r?$/m) {
+        # Any complete Base64 line counts, also a short one ("VGhhbmtzIQ0K").
+        && $scan !~ /(?:^|\n)[ \t]*(?:[A-Za-z0-9+\/]{4})*(?:[A-Za-z0-9+\/]{4}|[A-Za-z0-9+\/]{3}=|[A-Za-z0-9+\/]{2}==)[ \t]*\r?$/m) {
         push @findings, ['mime.base64.payload_missing',
             'Base64 transfer encoding declared but no plausible payload was found'];
     }
