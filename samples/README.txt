@@ -14,7 +14,9 @@ IMPORTANT SAFETY RULES
    expressions, so rules 3 to 5 do not apply to them. In every other file
    each non-empty, non-comment line is a Perl regular expression. A broad or
    malformed expression can reject legitimate traffic.
-2. Lines beginning with # are comments and are ignored.
+2. Lines beginning with # are comments and are ignored. In the regex files
+   each line is one whole expression: spaces and a # later in the line are
+   part of it.
 3. Do not add surrounding /.../ delimiters.
 4. Escape literal dots as \.
 5. Prefer anchors (^ and $) whenever the value should match a complete host,

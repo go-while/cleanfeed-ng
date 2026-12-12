@@ -36,7 +36,7 @@ if (-f $local) {
 
 for my $f (@files) {
   my $p=File::Spec->catfile($config_dir,$f); next unless -e $p;
-  my @rules = rules_from($p); $summary{$f}=scalar @rules;
+  my @rules = $token_file{$f} ? rules_from($p) : regex_rules_from($p); $summary{$f}=scalar @rules;
   if ($token_file{$f}) {
     for my $r (@rules) {
       push @warnings, "$f entry '$r' looks like a regex; this file matches exact tokens only"
@@ -90,6 +90,8 @@ if ($article) {
 }
 exit(@errors?1:0);
 sub rules_from { my($p)=@_; my @r; open my $fh,'<',$p or return; while(<$fh>){s/#.*//;s/^\s+|\s+$//g;next unless length;push @r,split(/\s+/);}close$fh;return @r; }
+# Regex files: one expression per line, as cleanfeed reads them.
+sub regex_rules_from { my($p)=@_; my @r; open my $fh,'<',$p or return; while(my $l=<$fh>){$l=~s/^\s+|\s+\z//g;next if $l eq '' or $l=~/^#/;push @r,$l;}close$fh;return @r; }
 sub slurp { my($p)=@_; open my $fh,'<',$p or die "$p: $!\n"; local $/; my $x=<$fh>;close$fh;return$x; }
 sub line_count { my($x)=@_; my @l=grep { /\S/ && !/^\s*#/ } split(/\n/,$x); return scalar@l; }
 sub usage { my($e)=@_; print <<'EOF';

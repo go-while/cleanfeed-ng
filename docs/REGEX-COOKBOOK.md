@@ -1,8 +1,10 @@
 # Perl regular-expression cookbook for cleanfeed-ng
 
-cleanfeed-ng list files contain **one Perl regular expression per active line**.
-Do not wrap expressions in `/.../`. Empty lines and lines beginning with `#`
-are ignored.
+cleanfeed-ng regex list files contain **one Perl regular expression per active
+line**; spaces and a `#` later in the line are part of the expression. Do not
+wrap expressions in `/.../`. Empty lines and lines beginning with `#` are
+ignored. `bad_paths`, `bad_cancel_paths`, `bad_adult_paths`, `bad_hosts` and
+`bad_hosts_central` are not regex files: they hold exact tokens.
 
 ## Exact values
 

@@ -994,4 +994,21 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
         'HTML Supersedes counters list the hashed key');
 }
 
+# Regex list files: one expression per line, spaces and a later # kept.
+{
+    my $dir = tempdir(CLEANUP => 1);
+    open my $fh, '>', "$dir/trusted_from" or die $!;
+    print $fh "# comment line\n\n  ^Trusted FAQ Bot\\s*<faq-bot\@example\\.invalid>\$  \n"
+        . "^Exclusive campaign 2026 #[0-9]{4,8}\$\n";
+    close $fh;
+    local $main::config_dir = $dir;
+    my $re = '';
+    read_regex('trusted_from', \$re);
+    is($re, '^Trusted FAQ Bot\s*<faq-bot@example\.invalid>$|^Exclusive campaign 2026 #[0-9]{4,8}$',
+        'regex lines are kept whole');
+    unlike('Some FAQ poster <x@example.invalid>', qr/(?:$re)/i,
+        'a From containing FAQ is not matched by the multi-word rule');
+    like('Exclusive campaign 2026 #12345', qr/(?:$re)/i, 'a later # is part of the regex');
+}
+
 done_testing();

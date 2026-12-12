@@ -4713,9 +4713,28 @@ sub read_regex {
     my ($file, $regex) = @_;
 
     my @list;
-    read_file("$config_dir/$file", \@list);
+    read_regex_lines("$config_dir/$file", \@list);
     $$regex = join('|', @list);
     $$regex =~ s#\|\|#|#g;
+}
+
+# One regex per line.  Only lines that begin with # are comments; spaces and
+# a # later in the line are part of the expression.
+sub read_regex_lines {
+    my ($file, $array) = @_;
+
+    return if not -e $file;
+    my $fh;
+    if (not open($fh, '<', $file)) {
+        slog('E', "Cannot open $file: $!");
+        return;
+    }
+    while (my $line = <$fh>) {
+        $line =~ s/^\s+|\s+\z//g;
+        next if $line eq '' or $line =~ /^#/;
+        push @$array, $line;
+    }
+    close $fh;
 }
 
 sub read_file {
