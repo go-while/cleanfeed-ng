@@ -403,6 +403,27 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
     is(($policy_rule_count{'trusted.bypass'} || 0) - $bypass_before, 1,
         'trusted misplaced binary with block_all_binaries=1 increments bypass counter once');
 
+    # The short uuencode check and is_binary() both reject a short uuencoded
+    # .exe as binary.uuencode; a trusted bypass of both counts once.
+    $config{block_all_binaries} = 0;
+    $bypass_before = $policy_rule_count{'trusted.bypass'} || 0;
+    my $uu_body = "begin 644 tool.exe\r\n" . (("M" . ("A" x 60) . "\r\n") x 4) . "`\r\nend\r\n";
+    %hdr = (
+        From => 'trusted@example.invalid',
+        Subject => 'Trusted short uuencode',
+        Newsgroups => 'comp.misc',
+        'Message-ID' => '<tb-short-uuencode@example.invalid>',
+        Path => 'peer.example!not-for-mail',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding' => '8bit',
+        __BODY__ => $uu_body,
+        __LINES__ => 7,
+    );
+    is(filter_art(), '',
+        'trusted short uuencoded exe is accepted when trusted_bypass_binary is 1');
+    is(($policy_rule_count{'trusted.bypass'} || 0) - $bypass_before, 1,
+        'short uuencode check and is_binary() bypass of binary.uuencode counts once');
+
     # X3: apply_policy_engine() in reject mode must evaluate subsequent
     # matches when an earlier match is bypassed for a trusted source.
     $config{block_binaries} = 0;

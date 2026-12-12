@@ -3025,8 +3025,14 @@ sub reject {
     # hooks and untouched historical paths; it must never be the preferred API.
     my $rule = $explicit_rule || policy_reason_key($short_reason || $verbose_reason);
     if (trusted_bypass_for_rule($rule)) {
-        policy_count('trusted.bypass', $state{peer}, $groups[0]) if $config{metrics_enabled};
-        policy_log_event('bypass', $rule, $verbose_reason) if $config{policy_log_matches};
+        # Two checks can bypass the same rule for one article (the short
+        # uuencode check and is_binary() both use binary.uuencode); count
+        # and log each rule once per article.
+        my $first_bypass = not $state{trusted_bypass_rule}{$rule}++;
+        policy_count('trusted.bypass', $state{peer}, $groups[0])
+            if $config{metrics_enabled} and $first_bypass;
+        policy_log_event('bypass', $rule, $verbose_reason)
+            if $config{policy_log_matches} and $first_bypass;
         return '';
     }
 
