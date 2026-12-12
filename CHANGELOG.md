@@ -2,6 +2,19 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
+## Unreleased
+
+### Fixed
+- `image_extensions` must now match the whole file extension: a binary
+  named `x.jpgexe` or `archive.pngzip` no longer counts as an image and
+  is rejected as a misplaced binary in an `image_allowed` group.
+- A regex list set to `''` now means "no entries" everywhere:
+  `test_groups`, `adult_groups`, `not_adult_groups`, `faq_groups`,
+  `ratio_exclude`, `local_approved_groups`, `phl_exempt`, `phr_exempt`,
+  `bad_nph_hosts`, `supersedes_exempt` and `poison_groups` (newgroup
+  control check) no longer match every group or host, or reuse an
+  unrelated earlier pattern, when left empty.
+
 ## 2026.12.4-gw - go-while/cleanfeed-ng fork release
 
 2026.12.3-gw plus the fixes below. See `RELEASE-NOTES-2026.12.4-gw.md`.

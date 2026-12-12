@@ -364,7 +364,8 @@ sub local_config {
     image_allowed => '\.pictures',
 
     # Extensions on image files that are allowed in 'image_allowed' groups.
-    # These are not case sensitive.
+    # These are not case sensitive.  An alternative must match the whole
+    # extension (without the dot): 'jpe?g' allows x.jpg, not x.jpgexe.
     image_extensions => 'jpe?g|png|gif|icon?',
 
     ### no binaries allowed even if bin_allowed matches
