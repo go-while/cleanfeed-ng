@@ -8,8 +8,12 @@ the Cleanfeed configuration directory and uncomment rules after testing them.
 IMPORTANT SAFETY RULES
 ----------------------
 
-1. Every non-empty, non-comment line is normally treated as a Perl regular
-   expression. A broad or malformed expression can reject legitimate traffic.
+1. bad_paths, bad_cancel_paths, bad_adult_paths, bad_hosts and
+   bad_hosts_central hold exact, case-sensitive tokens separated by
+   whitespace: Path tokens or posting hosts. They are not regular
+   expressions, so rules 3 to 5 do not apply to them. In every other file
+   each non-empty, non-comment line is a Perl regular expression. A broad or
+   malformed expression can reject legitimate traffic.
 2. Lines beginning with # are comments and are ignored.
 3. Do not add surrounding /.../ delimiters.
 4. Escape literal dots as \.
@@ -23,28 +27,28 @@ FILES
 -----
 
 bad_adult_paths
-    Path or injection-host expressions considered unacceptable for articles
-    posted to adult groups.
+    Exact Path tokens considered unacceptable for articles posted to adult
+    groups.
 
 bad_body
     Body expressions that cause unconditional rejection. This is the most
     dangerous external rule file; use narrowly scoped expressions.
 
 bad_cancel_paths
-    Path expressions from which user-generated cancel messages are rejected.
+    Exact Path tokens from which user-generated cancel messages are rejected.
     INN2 remains responsible for Cancel-Lock/Cancel-Key verification.
 
 bad_from
     Expressions matched against From, Reply-To, and related identity fields.
 
 bad_hosts
-    Local posting-host or injection-host expressions considered abusive.
+    Exact posting hosts (names or IP addresses) considered abusive.
 
 bad_hosts_central
     Same syntax as bad_hosts, intended for a centrally generated/shared list.
 
 bad_paths
-    Expressions matched against the Path header.
+    Exact tokens matched against each "!"-separated Path element.
 
 bad_subject
     Subject expressions that cause unconditional rejection.

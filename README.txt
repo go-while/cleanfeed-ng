@@ -468,7 +468,10 @@ The samples directory contains every supported external rule file:
   bad_url_central
 
 All rules are disabled with #. Read samples/README.txt and the comments inside
-each file. Active non-empty lines are Perl regex fragments without /.../.
+each file. bad_paths, bad_cancel_paths, bad_adult_paths, bad_hosts and
+bad_hosts_central hold exact tokens (Path tokens or posting hosts), not
+regular expressions. In the other files each active line is a Perl regex
+fragment without /.../.
 
 bad_body, bad_subject and similar direct-reject signatures must be extremely
 specific. Broad terms such as product names, currencies, common URL fragments

@@ -16,6 +16,10 @@ GetOptions(
 usage(0) if $help || (!$check && !$dump && !$article);
 $config_dir ||= $ENV{CLEANFEED_CONFIG_DIR} || '/usr/local/news/cleanfeed/etc';
 
+# These five files hold exact tokens (Path tokens, posting hosts); cleanfeed
+# matches them with a hash lookup, not as regular expressions.
+my %token_file = map { $_ => 1 } qw(bad_paths bad_cancel_paths bad_adult_paths
+                                    bad_hosts bad_hosts_central);
 my @files = qw(bad_paths bad_cancel_paths bad_adult_paths bad_hosts bad_hosts_central
                bad_from bad_subject bad_body bad_url bad_url_central trusted_paths
                trusted_hosts trusted_from trusted_message_ids);
@@ -33,6 +37,13 @@ if (-f $local) {
 for my $f (@files) {
   my $p=File::Spec->catfile($config_dir,$f); next unless -e $p;
   my @rules = rules_from($p); $summary{$f}=scalar @rules;
+  if ($token_file{$f}) {
+    for my $r (@rules) {
+      push @warnings, "$f entry '$r' looks like a regex; this file matches exact tokens only"
+          if $r =~ /[\\^\$()\[\]{}|*+?]/;
+    }
+    next;
+  }
   for my $r (@rules) {
     push @errors, "$f contains executable regex code" if $r =~ /\(\?\??\{/;
     push @warnings, "$f contains a very long rule (".length($r)." chars)" if length($r)>4096;

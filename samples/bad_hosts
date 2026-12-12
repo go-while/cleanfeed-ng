@@ -1,31 +1,22 @@
 # bad_hosts
 # =========
-# One Perl regular expression per line, matched against the posting host or
-# injection host extracted by Cleanfeed.  Confirm the exact extracted value in
-# audit logs before enabling a rule; it may differ from the first visible host
-# in Path.
+# Exact posting hosts, not regular expressions.  Cleanfeed rejects an article
+# when its posting host (from Injection-Info posting-host= or
+# NNTP-Posting-Host) is exactly equal to an entry.  The match is
+# case-sensitive: copy the value as it appears in the audit or policy log.
+# Whitespace separates entries; # starts a comment.
 #
-# Exact hostname:
-# ^reader23\.abusive-provider\.example$
+# One host name:
+# reader23.abusive-provider.example
 #
-# Any numbered reader in one domain:
-# ^reader[0-9]+\.abusive-provider\.example$
+# Two exact hosts on one line:
+# reader7.example.net reader19.example.net
 #
-# Readers 10 through 29 only:
-# ^reader(?:1[0-9]|2[0-9])\.abusive-provider\.example$
+# One IPv4 address:
+# 192.0.2.17
 #
-# Two exact hosts:
-# ^(?:reader7|reader19)\.example\.net$
+# One IPv6 address, written as it appears in the log:
+# 2001:db8:1234::42
 #
-# IPv4 documentation range 192.0.2.16 through 192.0.2.31:
-# ^192\.0\.2\.(?:1[6-9]|2[0-9]|3[01])$
-#
-# One exact IPv6 address.  Colons are literal in Perl regexes:
-# ^2001:db8:1234::42$
-#
-# One documented IPv6 prefix.  Anchor the beginning but intentionally permit
-# the remaining host bits:
-# ^2001:db8:1234:
-#
-# Avoid blocking a whole commercial provider because of one abusive account.
-# Prefer the smallest stable hostname/address range supported by evidence.
+# Ranges and patterns are not supported here; list each host.  Avoid blocking
+# a whole provider because of one abusive account.
