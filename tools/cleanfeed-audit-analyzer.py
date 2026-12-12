@@ -5,7 +5,6 @@ The tool accepts news.notice files or stdin, recognizes structured
 cleanfeed_event lines and legacy rejecting[perl] lines, and prints bounded
 counters useful for deciding which audit findings deserve manual review.
 """
-from __future__ import annotations
 import argparse, collections, re, sys
 EVENT=re.compile(r'cleanfeed_event action=(\S+) rule=(\S+)(?: peer=(\S+))?(?: groups=(\S+))?')
 REASON=re.compile(r'\sreason="((?:[^"\\]|\\.)*)"')

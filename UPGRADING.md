@@ -13,21 +13,30 @@ version, and run `cleanfeed-admin.pl --check-config`.
 
 ## Unreleased
 
-- Images: every destination must allow images or binaries, and a
-  destination matching `bad_bin` allows neither. An image posted or
-  crossposted to `alt.binaries.pictures.d` (default `bad_bin` matches
-  `.d` groups) is now rejected as `CF-BINARY-IMAGE`, and so is a photo
-  crossposted to a text group and a group matching both `bin_allowed` and
-  `image_allowed` (such as `alt.binaries.pictures.misc`).
+- Images: a group that matches both `bin_allowed` and `image_allowed`
+  (such as `alt.binaries.pictures.misc`) no longer counts twice toward
+  image permission, so an image crossposted from such a group to a text
+  group is now rejected as `CF-BINARY-IMAGE`. A destination matching
+  `bad_bin` no longer allows images: an image posted or crossposted to
+  `alt.binaries.pictures.d` (the default `bad_bin` matches `.d` groups)
+  is now rejected too. Both apply with `block_binaries` or
+  `block_all_binaries` on.
+- With `policy_enabled => 0`, the byte-profile check in its default
+  `policy` scope no longer runs at all (also not for
+  `policy_default_allow_binary => 0`).
+- History trimming and status-file writes now also run while a feed is
+  rejected entirely by the lightweight guards or the policy engine.
 - The configuration fingerprint uses a new format: every fingerprint
   changes once, even with an unchanged configuration. Compare servers
   only once they all run this release.
-- `badurls_tool/badurl.py` keeps the last scanned line per log. In an
+- `badurls_tool/badurl.py` keeps the last scanned line per log in a new
+  `scan_position` table of its database (older copies ignore it). In an
   existing database whose entries for a log have already expired, the
   first scan treats the whole current log as expired; later appends count
   normally.
-- With `policy_enabled => 0`, the byte-profile check in its default
-  `policy` scope no longer applies peer or hierarchy policies.
+- `tools/cleanfeed-audit-analyzer.py` now counts events without a reason
+  (accepts) and unescapes reasons, so its totals and reason keys change.
+  It now also runs on Python 3.6.
 
 ## 2026.12.5-gw
 

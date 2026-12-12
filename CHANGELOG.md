@@ -16,6 +16,8 @@ All notable changes to cleanfeed-ng are documented here.
 - Keep expired URL hits out of rescans while counting new log entries.
 - Count events without reasons in the audit analyzer and decode escaped
   quotes and backslashes in reasons.
+- The audit analyzer failed to start on Python 3.6 (openSUSE Leap 15)
+  because of a `from __future__ import annotations` it did not need.
 
 ## 2026.12.5-gw - go-while/cleanfeed-ng fork release
 
