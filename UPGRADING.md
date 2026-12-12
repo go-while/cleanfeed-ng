@@ -11,16 +11,19 @@ After any upgrade: replace `cleanfeed`, reload the Perl filter
 changing the embedded Perl, confirm the runtime banner shows the new
 version, and run `cleanfeed-admin.pl --check-config`.
 
-## Unreleased
+## 2026.12.5-gw
 
-- Reason codes: HTML, test-group crosspost and control-message rejects
-  now carry their specific codes (`CF-HTML-ATTACHMENT`,
-  `CF-HTML-MULTIPART-NO-PLAIN`, `CF-HTML-MULTIPART`, `CF-HTML-IMAGE`,
-  `CF-CROSSPOST-TEST`, `CF-CONTROL-BIG8-SOURCE`, `CF-CONTROL-UNAPPROVED`,
+- Reason codes: HTML, test-group crosspost, Big 8 source, unapproved,
+  poison-group and obsolete control rejects now carry their specific
+  codes (`CF-HTML-ATTACHMENT`, `CF-HTML-MULTIPART-NO-PLAIN`,
+  `CF-HTML-MULTIPART`, `CF-HTML-IMAGE`, `CF-CROSSPOST-TEST`,
+  `CF-CONTROL-BIG8-SOURCE`, `CF-CONTROL-UNAPPROVED`,
   `CF-CONTROL-POISON-GROUP`, `CF-CONTROL-OBSOLETE`) instead of
-  `CF-HTML-ARTICLE`, `CF-CROSSPOST` and `CF-CONTROL-INVALID`. A Supersedes
+  `CF-HTML-ARTICLE`, `CF-CROSSPOST` and `CF-CONTROL-INVALID`; unwanted
+  ihave/sendme controls stay `CF-CONTROL-INVALID`. A Supersedes
   header on a control message other than cancel, newgroup or rmgroup is
-  `CF-SUPERSEDES` whatever the verb. Update log parsers, metrics and `rule=` matches.
+  `CF-SUPERSEDES` whatever the verb. Update log parsers, metrics and
+  `rule=` matches.
 - Control messages are checked whatever the case of their verb
   (`Control: Cancel`, `Newgroup`, `Sendsys`, `IHave`), as innd acts on
   them; such articles can now be rejected by the cancel, newgroup/rmgroup,
@@ -36,8 +39,8 @@ version, and run `cleanfeed-admin.pl --check-config`.
   `bad_nph_hosts`, `supersedes_exempt` and `poison_groups`; before, it
   matched every group or host, or reused an unrelated earlier pattern.
 - `badurls_tool/badurl.py` writes notes on their own comment lines.
-  Regenerate every list it wrote since 2026.12.3-gw: those rules match
-  nothing.
+  Regenerate every list an older badurl.py wrote that you still use:
+  since 2026.12.3-gw those rules match nothing.
 - MIME parameters: every `name=` inside a Content-Type parameter that does
   not parse (after a comment, with a comment before the `=`, in a stray
   quote) is no longer trusted, so such a `multipart/signed` article is

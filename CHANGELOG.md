@@ -2,7 +2,12 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
-## Unreleased
+## 2026.12.5-gw - go-while/cleanfeed-ng fork release
+
+2026.12.4-gw plus the fixes below. See `RELEASE-NOTES-2026.12.5-gw.md` and
+`UPGRADING.md`, which lists the behaviour changes to check before
+upgrading (reason codes, control verbs, `image_extensions`, `badurl.py`
+lists, the local hook example).
 
 ### Fixed
 - A `multipart/signed` article could still hide a binary attachment
@@ -31,7 +36,7 @@ All notable changes to cleanfeed-ng are documented here.
   2026.12.3-gw regex list files keep the whole line as the expression,
   so these rules matched nothing. Notes now go on their own comment
   line above the rule. Regenerate every `bad_url_central` (or other
-  list) that badurl.py wrote since 2026.12.3-gw.
+  list) written by an older badurl.py that you still use.
 - The local hook example `examples/cleanfeed-local-hooks` called
   `reject()` itself when its audit switch was off; Cleanfeed then
   rejected the returned text again, so each match was counted and
