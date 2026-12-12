@@ -2350,6 +2350,14 @@ sub filter_art {
     return '';
 }
 
+# Encoded bytes to decode for a decoded prefix of $limit bytes: four Base64
+# characters per three bytes, CR/LF for 76-column lines, a small margin.
+sub base64_prefix_bytes {
+    my ($limit) = @_;
+    my $base64_chars = int(($limit + 2) / 3) * 4;
+    return $base64_chars + int($base64_chars / 76) * 2 + 32;
+}
+
 # Build a bounded scan window.  Binary markers normally occur near the start,
 # but yEnc terminators and MIME part headers can also be useful near the end.
 # Avoid copying an arbitrarily large article into another full-size scalar.
@@ -2366,14 +2374,6 @@ sub filter_art {
 # configured value of zero intentionally restores full-body normalization and
 # may therefore be expensive on very large articles.  The result is cached for
 # the lifetime of the current article.
-# Encoded bytes to decode for a decoded prefix of $limit bytes: four Base64
-# characters per three bytes, CR/LF for 76-column lines, a small margin.
-sub base64_prefix_bytes {
-    my ($limit) = @_;
-    my $base64_chars = int(($limit + 2) / 3) * 4;
-    return $base64_chars + int($base64_chars / 76) * 2 + 32;
-}
-
 sub external_regex_body {
     return $state{external_regex_body}
         if exists $state{external_regex_body};
