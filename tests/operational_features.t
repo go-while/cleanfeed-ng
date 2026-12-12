@@ -1011,4 +1011,18 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
     like('Exclusive campaign 2026 #12345', qr/(?:$re)/i, 'a later # is part of the regex');
 }
 
+# The injecting host is read from Injection-Info/X-Trace for every TLD.
+{
+    local %hdr = (Path => 'peer.example.net!news.individual.de!not-for-mail',
+        'Injection-Info' => 'news.individual.de; posting-host="192.0.2.1"', 'X-Trace' => '');
+    is(injection_source_host(), 'news.individual.de', 'two-letter TLD in Injection-Info');
+    $hdr{'Injection-Info'} = "  n1.example.fr;\r\n\tposting-account=\"x\"";
+    is(injection_source_host(), 'n1.example.fr', 'leading space and two-letter labels');
+    $hdr{'Injection-Info'} = 'news.example.uk';
+    is(injection_source_host(), 'news.example.uk', 'Injection-Info with only a host');
+    $hdr{'Injection-Info'} = '';
+    $hdr{'X-Trace'} = 'news.example.it';
+    is(injection_source_host(), 'news.example.it', 'X-Trace with only a host');
+}
+
 done_testing();

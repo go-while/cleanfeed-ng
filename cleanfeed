@@ -624,8 +624,9 @@ $WebHost = '(?<![\w.])' .
 $HTTP = '(?:www\.|https?:\/\/)';
 $HOST = '[\w\-.]+'; # characters for the hostname
 $PORT = '(?::\d+)?'; # always optional
-$Hostname = '^(([a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\-]+[a-zA-Z0-9])'.
-            '(\.([a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\-]+[a-zA-Z0-9]))+)';
+# A dotted host name; labels of any length from 1 (2-letter ccTLDs included).
+$Hostname = '(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]*[a-zA-Z0-9])?)'.
+            '(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9\-]*[a-zA-Z0-9])?)+';
 
 $url = $HTTP.$HOST.'|'.$WebHost . $HOST .'\.'. "$TLDs|$HTTP(?:$IP|$IPv6Literal|$StealthIP)";
 # requires the http:// part but accepts any hostname or tld, or IP-based url.
@@ -1340,13 +1341,7 @@ sub filter_art {
     maybe_reload_bad_files();
 
     # Try and ascertain the source news service.
-    if ($hdr{'Injection-Info'} =~ /^$hws*($Hostname)[ \t;]/) {
-        $state{injection_host} = "$1"
-    } elsif ($hdr{'X-Trace'} =~ /^$hws*($Hostname)$hws/) {
-        $state{injection_host} = "$1"
-    } else {
-        $state{injection_host} = first_path_host($hdr{Path});
-    };
+    $state{injection_host} = injection_source_host();
 
     # Extract the strongest available per-poster metadata.  Injection-Info
     # posting-account is intentionally kept separate from posting_host: it is
@@ -2746,6 +2741,14 @@ sub populate_posting_identity_state {
     $state{injection_host} = normalize_domain($state{injection_host})
         if $state{injection_host};
     return;
+}
+
+# The injecting server: the host that starts Injection-Info, else X-Trace,
+# else the first host in Path.
+sub injection_source_host {
+    return $1 if ($hdr{'Injection-Info'} || '') =~ /\A\s*($Hostname)(?:[\s;]|\z)/;
+    return $1 if ($hdr{'X-Trace'} || '') =~ /\A\s*($Hostname)(?:\s|\z)/;
+    return first_path_host($hdr{Path});
 }
 
 # Return one semicolon-delimited Injection-Info parameter.  Quoted values may
