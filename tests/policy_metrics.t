@@ -19,7 +19,7 @@ BEGIN {
 package main;
 our (%hdr, %state, %config, %Peer_Policies, %Hierarchy_Policies,
      %policy_rule_count, %policy_peer_count, %policy_hierarchy_count,
-     @groups, %status, $now, $Start_Time, %timer);
+     @groups, %status, $now, $Start_Time, %timer, $config_dir);
 
 do "$FindBin::Bin/../cleanfeed" or die "Cannot load cleanfeed: $@ $!";
 
@@ -103,6 +103,49 @@ like($text, qr/^accepted=8$/m, 'status contains accepted count');
         'new hierarchy is not added once policy_max_hierarchy_counters cap is reached');
     is(scalar(keys %policy_hierarchy_count), 2,
         'hierarchy counter table stays bounded at policy_max_hierarchy_counters');
+}
+
+{
+    local $config_dir = $dir;
+    my $write = sub {
+        my ($name, $value) = @_;
+        open my $out, '>', "$dir/$name" or die $!;
+        print {$out} "$value\n";
+        close $out or die $!;
+    };
+    $write->('cleanfeed.local', '$config_local{maxgroups} = 7;');
+    $write->('bad_subject', 'example');
+    get_config();
+    read_hashes();
+    my $first = $main::Config_Fingerprint;
+    like($first, qr/^sha256:[0-9a-f]{64}$/, 'fingerprint is available');
+    rename "$dir/bad_subject", "$dir/bad_body" or die $!;
+    read_hashes();
+    my $second = $main::Config_Fingerprint;
+    isnt($second, $first, 'identical bytes in a different list change the fingerprint');
+    $write->('cleanfeed.local', '$config_local{maxgroups} = 8;');
+    read_hashes();
+    is($config{maxgroups}, 7, 'list refresh leaves local settings alone');
+    is($main::Config_Fingerprint, $second, 'list refresh ignores pending local edit');
+    get_config();
+    read_hashes();
+    my $third = $main::Config_Fingerprint;
+    is($config{maxgroups}, 8, 'local setting changes on configuration load');
+    isnt($third, $second, 'local edit appears on configuration load');
+    $write->('bad_body', '[');
+    read_hashes();
+    is($main::Config_Fingerprint, $third, 'invalid replacement keeps previous digest');
+    unlink "$dir/bad_body" or die $!;
+    read_hashes();
+    isnt($main::Config_Fingerprint, $third, 'removing the list clears its digest');
+    my $without_hosts = $main::Config_Fingerprint;
+    $write->('bad_hosts', 'news.example.invalid');
+    read_hashes();
+    isnt($main::Config_Fingerprint, $without_hosts, 'token lists contribute to fingerprint');
+    $write->('cleanfeed.local', '$config_local{config_fingerprint_enabled} = 0;');
+    get_config();
+    read_hashes();
+    is($main::Config_Fingerprint, '', 'disabling fingerprint clears the old value');
 }
 
 done_testing();

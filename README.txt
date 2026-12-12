@@ -575,6 +575,12 @@ Diagnostics and fleet consistency:
 - bounded rate anomaly counters detect unusual per-peer or per-host bursts;
 - optional IDN normalization activates only when Net::IDN::Encode is installed.
 
+The fingerprint covers the release identifier and the names, lengths and
+contents of loaded cleanfeed.local and list files, including comments.
+A list refresh leaves pending cleanfeed.local edits out. If a replacement
+regex fails validation, the previous rule and its digest stay in use.
+Compare fingerprints only across installations using the same format.
+
 Standalone administration tool:
   ./cleanfeed-admin.pl --config-dir /etc/news/cleanfeed --check-config
   ./cleanfeed-admin.pl --config-dir /etc/news/cleanfeed --dump-rules
@@ -610,8 +616,8 @@ binary data. For that reason the shipped default is:
   binary_byte_profile_scope => 'policy'
   binary_byte_profile_mode  => 'audit'
 
-With scope "policy", the detector runs only when the fully merged global,
-peer, and hierarchy policy has allow_binary => 0. Setting mode to reject then
+With scope "policy", the detector runs only when policy_enabled is on and the
+merged global, peer and hierarchy policy has allow_binary => 0. Reject mode then
 rejects only a finding that occurs where binary data is prohibited.
 
 The "all" scope is intended only for diagnostics and performance measurement.
@@ -624,6 +630,10 @@ An article posted both to a binary-enabled group and a text-only group must be
 evaluated according to the effective policy for every destination. Do not use a
 configuration that treats the presence of one alt.binaries group as permission
 to inject the same payload into unrelated text hierarchies.
+
+For the image placement check, every Newsgroups destination must match
+image_allowed or bin_allowed. A match in both lists counts once. A bad_bin
+match excludes that destination from both permissions.
 
 PHN POSTING IDENTITY AND SAFE FALLBACK
 --------------------------------------

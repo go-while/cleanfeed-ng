@@ -2,6 +2,18 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
+## Unreleased
+
+- Check image permission once per destination and honor `bad_bin` for images.
+- Keep history cleanup and status updates running during continuous guard
+  or policy rejections.
+- Disable policy-scoped byte profiling when `policy_enabled` is off.
+- Fingerprint loaded inputs by name and content. The new format changes
+  existing fingerprints even with unchanged configuration.
+- Keep expired URL hits out of rescans while counting new log entries.
+- Count events without reasons in the audit analyzer and decode escaped
+  quotes and backslashes in reasons.
+
 ## 2026.12.5-gw - go-while/cleanfeed-ng fork release
 
 2026.12.4-gw plus the fixes below. See `RELEASE-NOTES-2026.12.5-gw.md` and

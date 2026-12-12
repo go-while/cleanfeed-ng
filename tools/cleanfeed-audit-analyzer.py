@@ -7,7 +7,8 @@ counters useful for deciding which audit findings deserve manual review.
 """
 from __future__ import annotations
 import argparse, collections, re, sys
-EVENT=re.compile(r'cleanfeed_event action=(\S+) rule=(\S+)(?: peer=(\S+))?(?: groups=(\S+))?.*?reason="([^"]*)"')
+EVENT=re.compile(r'cleanfeed_event action=(\S+) rule=(\S+)(?: peer=(\S+))?(?: groups=(\S+))?')
+REASON=re.compile(r'\sreason="((?:[^"\\]|\\.)*)"')
 LEGACY=re.compile(r'rejecting\[perl\].*?\s\d+\s+(.+)$')
 def lines(paths):
     if not paths:
@@ -21,7 +22,11 @@ def main():
     for line in lines(a.logs):
         m=EVENT.search(line)
         if m:
-            total+=1; action,rule,peer,group,reason=m.groups(); actions[action]+=1; rules[rule]+=1; reasons[reason]+=1
+            total+=1; action,rule,peer,group=m.groups(); actions[action]+=1; rules[rule]+=1
+            reason = REASON.search(line, m.end())
+            if reason:
+                # policy_quoted_value escapes only backslashes and double quotes.
+                reasons[re.sub(r'\\(["\\])', r'\1', reason.group(1))]+=1
             if peer: peers[peer]+=1
             if group:
                 for g in group.split(','): groups[g]+=1

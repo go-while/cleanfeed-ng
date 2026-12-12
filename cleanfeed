@@ -516,6 +516,8 @@ sub get_config {
 
     # Load up the external config file
     my $local_file = "$config_dir/cleanfeed.local";
+    delete $Config_Input_Digest{'cleanfeed.local'};
+    $Config_Fingerprint = '';
     $Local_Conf_Err = 0;
     $Local_Config_Loaded = 0;
     $Study_Max_Lines_Configured = 0;
@@ -533,6 +535,8 @@ sub get_config {
                 $Local_Conf_Err = 1;
             } else {
                 local_config() if defined &local_config;
+                my $sha = config_input_sha(length $cf);
+                $Config_Input_Digest{'cleanfeed.local'} = $sha->add($cf)->digest if $sha;
                 $Local_Config_Loaded = 1;
                 $Study_Max_Lines_Configured = 1
                     if exists $config_local{study_max_lines}
@@ -1414,6 +1418,10 @@ sub filter_art {
         return '';
     }
 
+    # Even a feed rejected entirely by the guards or policy needs maintenance.
+    trimhashes() if $now - $Last_Trim >= $config{trim_interval};
+    writestats() if $now - $Last_Stats >= $config{stats_interval};
+
     my $guard_result = apply_lightweight_guards();
     return $guard_result if defined $guard_result and $guard_result ne '';
 
@@ -1421,9 +1429,6 @@ sub filter_art {
         my $policy_result = apply_policy_engine();
         return $policy_result if defined $policy_result and $policy_result ne '';
     }
-
-    trimhashes() if $now - $Last_Trim >= $config{trim_interval};
-    writestats() if $now - $Last_Stats >= $config{stats_interval};
 
     # Check out the Newsgroups to which the article is posted.  Stable
     # regex-derived properties come from the bounded classification cache;
@@ -1435,7 +1440,8 @@ sub filter_art {
             $gr{'rg_'.$item}++ if /$Restricted_Groups{$item}/;
         }
         $gr{binary}++    if $class & GC_BINARY;
-        $gr{image}++     if $class & GC_IMAGE;
+        # A Newsgroups destination can match both permissions.
+        $gr{image}++     if $class & (GC_IMAGE | GC_BINARY);
         $gr{bad_bin}++   if $class & GC_BAD_BIN;
         $gr{html}++      if $class & GC_HTML;
         $gr{mime_html}++ if $class & GC_MIME_HTML;
@@ -1484,7 +1490,7 @@ sub filter_art {
     $state{fup_topic2} = $fup_gr->{topic2};
 
     # These only count if all Newsgroups match
-    $gr{image} = (($gr{image} + $gr{binary}) >= $state{grpcnt});
+    $gr{image} = (!$gr{bad_bin} && $gr{image} == $state{grpcnt});
     $gr{binary} = ($gr{binary} == $state{grpcnt});
     $gr{reports} = ($gr{reports} == $state{grpcnt});
     $gr{binary} = 0 if $gr{bad_bin};
@@ -3114,30 +3120,22 @@ sub maybe_reload_bad_files {
     if ($reload) { slog('N','Reloading external cleanfeed lists'); read_hashes(); }
 }
 
+# Hash original bytes while loading. Only publish a list digest when its
+# rules are installed, so a failed replacement retains the previous digest.
+sub config_input_sha {
+    my ($length) = @_;
+    return unless $config{config_fingerprint_enabled} && eval { require Digest::SHA; 1 };
+    return Digest::SHA->new(256)->add("$length\0");
+}
+
 sub update_config_fingerprint {
-    # The fingerprint lets operators compare several transit servers without
-    # copying and diffing every local file.  It includes the running release
-    # identifier, cleanfeed.local, and every external bad_*/trusted_* list.
-    # Failure to load Digest::SHA is non-fatal because fingerprinting is an
-    # operational convenience, not part of the accept/reject decision.
     return unless eval { require Digest::SHA; 1 };
-
     my $sha = Digest::SHA->new(256);
-    $sha->add($cleanfeed_maintenance_version);
-
-    if ($config_dir) {
-        for my $file ('cleanfeed.local', bad_file_names()) {
-            my $path = "$config_dir/$file";
-            next unless -f $path;
-
-            if (open my $fh, '<', $path) {
-                binmode $fh;
-                $sha->addfile($fh);
-                close $fh;
-            }
-        }
+    $sha->add("cleanfeed-v2\0", $cleanfeed_maintenance_version, "\0");
+    for my $file ('cleanfeed.local', bad_file_names()) {
+        my $digest = $Config_Input_Digest{$file};
+        $sha->add($file, "\0", $digest) if defined $digest;
     }
-
     $Config_Fingerprint = 'sha256:' . $sha->hexdigest;
 }
 
@@ -3341,6 +3339,7 @@ sub binary_byte_profile_in_scope {
     # effective policy forbids binary data; otherwise a binary payload is normal
     # traffic and must never become a reject merely because mode=reject is set.
     if ($scope eq 'policy') {
+        return 0 unless $config{policy_enabled};
         my $policy = policy_for_article();
         return defined($policy->{allow_binary}) && !$policy->{allow_binary};
     }
@@ -4733,8 +4732,9 @@ sub load_external_regex {
     no strict 'refs';
 
     my $candidate = '';
-    read_regex($file, \$candidate);
+    my $digest = read_regex($file, \$candidate);
     if ($candidate eq '') {
+        $Config_Input_Digest{$file} = $digest;
         ${$text_name} = '';
         ${$compiled_name} = undef;
         return 1;
@@ -4751,6 +4751,7 @@ sub load_external_regex {
     }
     ${$text_name} = $candidate;
     ${$compiled_name} = $compiled;
+    $Config_Input_Digest{$file} = $digest;
     return 1;
 }
 
@@ -4758,7 +4759,7 @@ sub read_hash {
     my ($file, $hash) = @_;
 
     my @list;
-    read_file("$config_dir/$file", \@list);
+    $Config_Input_Digest{$file} = read_file("$config_dir/$file", \@list);
     %$hash = map { $_ => 1 } @list;
 }
 
@@ -4766,9 +4767,10 @@ sub read_regex {
     my ($file, $regex) = @_;
 
     my @list;
-    read_regex_lines("$config_dir/$file", \@list);
+    my $digest = read_regex_lines("$config_dir/$file", \@list);
     $$regex = join('|', @list);
     $$regex =~ s#\|\|#|#g;
+    return $digest;
 }
 
 # One regex per line.  Only lines that begin with # are comments; spaces and
@@ -4782,12 +4784,15 @@ sub read_regex_lines {
         slog('E', "Cannot open $file: $!");
         return;
     }
+    my $sha = config_input_sha(-s $fh);
     while (my $line = <$fh>) {
+        $sha->add($line) if $sha;
         $line =~ s/^\s+|\s+\z//g;
         next if $line eq '' or $line =~ /^#/;
         push @$array, $line;
     }
     close $fh;
+    return $sha ? $sha->digest : undef;
 }
 
 sub read_file {
@@ -4798,7 +4803,9 @@ sub read_file {
         slog('E', "Cannot open $file: $!");
         return;
     }
+    my $sha = config_input_sha(-s FILE);
     while (<FILE>) {
+        $sha->add($_) if $sha;
         s/#.*//;
         s/^$hws*(.*?)$hws*$/$1/;
         next if /^$/;
@@ -4809,6 +4816,7 @@ sub read_file {
         }
     }
     close FILE;
+    return $sha ? $sha->digest : undef;
 }
 
 sub messageid_re {

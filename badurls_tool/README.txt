@@ -34,6 +34,18 @@ Edit `config.py` before use. Verify at least:
 The supplied list files contain comments/examples only and activate nothing by
 default.
 
+EXPIRY AND APPENDS
+------------------
+Counts age together from the first scan of a log after rotation. The scanner
+stores a line checkpoint in SQLite. Once those counts expire, rescanning the
+same log ignores the lines already seen. New lines start a fresh counting
+period. A change to the hashed log prefix still signals rotation.
+
+The scanner creates the checkpoint table on first use. If a log has already
+expired in an older database, its last scanned line is unknown. The first
+scan treats the entire existing file as expired and records its end. Lines
+appended after that scan count normally.
+
 VALIDATION AND EXECUTION
 ------------------------
 

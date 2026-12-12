@@ -52,6 +52,10 @@ def CheckTables():
             hash TEXT,
             date TEXT)''')
         con.commit()
+    # Keep one checkpoint per log, including after its counts expire.
+    cursor.execute('''CREATE TABLE IF NOT EXISTS scan_position (
+        logfile TEXT PRIMARY KEY, hash TEXT, first_line INTEGER, last_line INTEGER)''')
+    con.commit()
 
 def HasRotated(logfile, hash):
     """Try and decide if the specified logfile has rotated since the script
@@ -127,8 +131,7 @@ def DB_Delete(hit):
     return count
 
 
-def DB_Expire(hours):
-    threshold = hours_ago(hours)
+def DB_Expire(threshold):
     cursor.execute(
         "SELECT COUNT(hit) FROM master WHERE datetime(date) < datetime(?)",
         (threshold,),
@@ -144,14 +147,14 @@ def DB_Expire(hours):
 
 def utcnow():
     """Just return the utc time.  Everything should work on utc."""
-    utctime = datetime.datetime.utcnow()
+    utctime = datetime.datetime.now(datetime.timezone.utc)
     utcstamp = utctime.strftime("%Y-%m-%d %H:%M:%S")
     return utcstamp
 
 def hours_ago(past_hours):
     """ Like utcnow() but return a timestamp for a given number of hours in
     the past."""
-    thentime = datetime.datetime.utcnow() - datetime.timedelta(hours=past_hours)
+    thentime = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=past_hours)
     return thentime.strftime("%Y-%m-%d %H:%M:%S")
 
 def File2List(filename):
@@ -207,7 +210,7 @@ def RegexSafe(regex):
     return regex
 
 
-def ScanFiles(files):
+def ScanFiles(files, cutoff):
     """Read a list of files.  Return an occurances count of each individual
     regex match contained within those files."""
     # The following line might need some tweeking for specific applications.
@@ -237,6 +240,14 @@ def ScanFiles(files):
             file.seek(0)
             hash = hashlib.sha1(fingerprint.encode('utf-8', errors='surrogateescape')).hexdigest()
             timestamp = HasRotated(filename, hash)
+            cursor.execute(
+                "SELECT first_line, last_line FROM scan_position WHERE logfile = ? AND hash = ?",
+                (filename, hash),
+            )
+            first, last = cursor.fetchone() or (1, None)
+            expired = timestamp < cutoff
+            if expired:
+                first = last + 1 if last is not None else None
 
             # onbody toggles as we switch between headers and body in our
             # logfile.
@@ -244,7 +255,10 @@ def ScanFiles(files):
             # hits is a dictionary of regex matches containing a hit count.
             hits = {}
             # From this point we are dealing with lines within a logfile.
-            for line in file:
+            # Walk old headers too, so an append inside a body retains its
+            # mbox context. Never count the expired prefix again.
+            number = 0
+            for number, line in enumerate(file, 1):
                 line = line.strip()
                 # Two checks to determine if we're looking at headers or body
                 if empty_regex.match(line) and not onbody:
@@ -252,6 +266,8 @@ def ScanFiles(files):
                     continue
                 if from_regex.match(line) and onbody:
                     onbody = False
+                    continue
+                if first is None or number < first:
                     continue
                 # Are we processing headers or body
                 if onbody and config.look_in_headers:
@@ -273,6 +289,17 @@ def ScanFiles(files):
                             hits[element] += 1
                         else:
                             hits[element] = 1
+            file.close()
+            if first is None:
+                # Pre-checkpoint database: the old generation has expired.
+                first = number + 1
+            elif expired and number >= first:
+                timestamp = utcnow()
+                cursor.execute("UPDATE rotate SET date = ? WHERE logfile = ?",
+                               (timestamp, filename))
+            cursor.execute("INSERT OR REPLACE INTO scan_position VALUES (?, ?, ?, ?)",
+                           (filename, hash, first, number))
+            con.commit()
             existing = DB_Exists(filename, timestamp)
             for hit in hits:
                 # If a hit is excluded or its count hasn't reached a minimal
@@ -287,7 +314,6 @@ def ScanFiles(files):
                     DB_Insert(hit, filename, hits[hit], timestamp)
                 else:
                     DB_Update(hit, filename, hits[hit], timestamp)
-            file.close()
 
 def ProcessLogfiles():
     # Logfiles to be read by default.  This can be overridden by command line args.
@@ -297,10 +323,9 @@ def ProcessLogfiles():
     include = File2List(config.include)
 
     # Run the expiry process to get rid of any entries over expire_hours old.
-    print("Expired: ", DB_Expire(config.expire_hours))
-
-
-    ScanFiles(logfiles)
+    cutoff = hours_ago(config.expire_hours)
+    print("Expired: ", DB_Expire(cutoff))
+    ScanFiles(logfiles, cutoff)
     results = DB_Read()
 
     # Prepare to overwrite Cleanfeed's bad_url_central file.

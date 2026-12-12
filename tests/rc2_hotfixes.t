@@ -320,6 +320,69 @@ unlike($reject_events[0][1], qr/\brule=other\b/,
 is($policy_rule_count{'policy.binary'}, 1,
     'policy.binary metrics counter is incremented exactly once');
 
+# Both early returns must leave periodic work running even on a reject-only feed.
+for my $guard (0, 1) {
+    local $config{block_late_cancels} = 1;
+    local $config{long_line_mode} = $guard ? 'reject' : 'off';
+    local $config{max_body_line_bytes} = 8;
+    local $config{metrics_status_file} = "$output_tmp/log/reject-$guard.status";
+    local $MIDhistory = Cleanfeed::Queue->new();
+    $MIDhistory->{history}{old} = time - 7200;
+    local $Last_Trim = 0;
+    local $Last_Stats = 0;
+    my $before = $status{rejected};
+    %hdr = test_article_headers('comp.misc', "<maintenance-$guard\@example.invalid>");
+    my $code = $guard ? 'CF-BODY-LINE-LONG' : 'CF-POLICY-BINARY';
+    like(filter_art(), qr/^\[$code\]/, "$code rejects");
+    is($status{rejected}, $before + 1, "$code counted once");
+    ok(!$MIDhistory->check('old'), "$code expires old IDs");
+    ok($MIDhistory->check($hdr{'Message-ID'}), "$code records current ID");
+    ok(-s $config{metrics_status_file}, "$code publishes due metrics");
+    $MIDhistory->{history}{old} = time - 7200;
+    filter_art();
+    ok($MIDhistory->check('old'), "$code skips trim inside interval");
+}
+
+# policy scope follows the master switch even if a hierarchy rule remains.
+{
+    local $config{binary_byte_profile_enabled} = 1;
+    local $config{binary_byte_profile_mode} = 'reject';
+    local $config{policy_default_allow_binary} = 1;
+    local %Hierarchy_Policies = ('^alt\.binaries\.' => {allow_binary => 0});
+    %hdr = test_article_headers('alt.binaries.misc', '<profile@example.invalid>');
+    $hdr{__BODY__} = ("\x01" x 512 . "\n") x 10;
+    $hdr{__LINES__} = 10;
+    local @Captured_Syslog;
+    local $config{policy_enabled} = 0;
+    is(filter_art(), '', 'disabled policies cannot reject by byte profile');
+    is(scalar(grep { $_->[1] =~ /rule=binary\.byte_profile/ } @Captured_Syslog),
+        0, 'disabled policies produce no byte-profile event');
+    $config{policy_enabled} = 1;
+    like(filter_art(), qr/^\[CF-BINARY-BYTE-PROFILE\]/, 'enabled restriction applies');
+    is(scalar(grep { $_->[1] =~ /rule=binary\.byte_profile/ } @Captured_Syslog),
+        1, 'enabled policy produces one byte-profile event');
+}
+
+# Count each Newsgroups destination once, independently of Followup-To.
+{
+    local $config{policy_enabled} = 0;
+    local $config{do_md5} = 0;
+    local $config{do_fsl} = 0;
+    my $both = 'alt.binaries.pictures.misc';
+    my $seq = 0;
+    for my $cache (0, 1) {
+        local $config{group_class_cache_enabled} = $cache;
+        for my $groups ($both, 'alt.binaries.misc,rec.photo.pictures',
+                "$both,comp.misc", "comp.misc,$both", "$both.d") {
+            %hdr = test_article_headers($groups, '<image-' . ++$seq . '@example.invalid>');
+            $hdr{'Followup-To'} = $both;
+            $hdr{__BODY__} =~ s/test\.bin/test.jpg/;
+            my $expected = $groups =~ /comp\.misc|\.d\z/ ? qr/^\[CF-BINARY-IMAGE\]/ : qr/^$/;
+            like(filter_art(), $expected, "image placement in $groups (cache $cache)");
+        }
+    }
+}
+
 # Direct helper coverage for Followup-To semantics.
 ok(article_is_fully_excluded(['linux.debian.changes.devel', 'linux.kernel']),
     'all excluded Newsgroups/Followup-To targets bypass filtering');
