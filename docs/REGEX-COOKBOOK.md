@@ -81,9 +81,16 @@ Use `%config_append` when adding a local exception without replacing the shipped
 expression. Example PHN exclusions using real group-name syntax:
 
 ```perl
-$config_append{phn_exclude} =
-    '|^fr\.soc\.politique$|^de\.soc\.politik\.misc$';
+sub local_config {
+    # ... the rest of local_config from cleanfeed.local.example ...
+    %config_append = (
+        phn_exclude => '|^fr\.soc\.politique$|^de\.soc\.politik\.misc$',
+    );
+}
 ```
+
+Set it inside `sub local_config`, as `cleanfeed.local.example` does: a
+`%config_append` line at file scope is overwritten when `local_config()` runs.
 
 The leading `|` is intentional because the value is appended to an existing
 alternation. These groups are examples of exact anchoring only; they are not a

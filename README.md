@@ -283,9 +283,16 @@ Those values are namespaced by injector and may enforce the normal PHN threshold
 Local group exclusions remain available through `phn_exclude`. Append narrowly scoped exceptions in `cleanfeed.local`, for example:
 
 ```perl
-$config_append{phn_exclude} =
-    '|^fr\.soc\.politique$|^de\.soc\.politik\.misc$';
+sub local_config {
+    # ... the rest of local_config from cleanfeed.local.example ...
+    %config_append = (
+        phn_exclude => '|^fr\.soc\.politique$|^de\.soc\.politik\.misc$',
+    );
+}
 ```
+
+Set it inside `sub local_config`, as `cleanfeed.local.example` does: a
+`%config_append` line at file scope is overwritten when `local_config()` runs.
 
 The examples are not shipped policy recommendations. Exclude a complete group only after inspecting real traffic; otherwise leave the weak fallback in audit mode and retain strong-identity PHN enforcement.
 

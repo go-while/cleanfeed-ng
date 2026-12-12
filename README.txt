@@ -650,10 +650,16 @@ Setting phn_aggressive to 1 restores the historical shared-injector rejection
 and produces a startup warning.  This can aggregate unrelated users and is not
 recommended for public or multi-user news services.
 
-A site may append narrow group exceptions in cleanfeed.local:
+A site may append narrow group exceptions in cleanfeed.local, inside
+sub local_config as cleanfeed.local.example does (a %config_append line at
+file scope is overwritten when local_config() runs):
 
-  $config_append{phn_exclude} =
-      '|^fr\.soc\.politique$|^de\.soc\.politik\.misc$';
+  sub local_config {
+      # ... the rest of local_config from cleanfeed.local.example ...
+      %config_append = (
+          phn_exclude => '|^fr\.soc\.politique$|^de\.soc\.politik\.misc$',
+      );
+  }
 
 These are real newsgroup names used only as syntax examples, not recommended
 default exclusions.  Prefer strong identities and weak-identity audit over a
