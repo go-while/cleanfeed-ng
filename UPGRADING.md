@@ -19,11 +19,12 @@ version, and run `cleanfeed-admin.pl --check-config`.
   `CF-CROSSPOST-TEST`, `CF-CONTROL-BIG8-SOURCE`, `CF-CONTROL-UNAPPROVED`,
   `CF-CONTROL-POISON-GROUP`, `CF-CONTROL-OBSOLETE`) instead of
   `CF-HTML-ARTICLE`, `CF-CROSSPOST` and `CF-CONTROL-INVALID`. A Supersedes
-  header on a control message other than a cancel is `CF-SUPERSEDES`
-  whatever the verb. Update log parsers, metrics and `rule=` matches.
+  header on a control message other than cancel, newgroup or rmgroup is
+  `CF-SUPERSEDES` whatever the verb. Update log parsers, metrics and `rule=` matches.
 - Control messages are checked whatever the case of their verb
-  (`Control: Cancel`, `Newgroup`), as innd acts on them; such articles
-  can now be rejected by the cancel and newgroup/rmgroup checks.
+  (`Control: Cancel`, `Newgroup`, `Sendsys`, `IHave`), as innd acts on
+  them; such articles can now be rejected by the cancel, newgroup/rmgroup,
+  obsolete-control and ihave/sendme checks.
 - `image_extensions` must match the whole file extension: `x.jpgexe` or
   `archive.pngzip` is no longer an image and is rejected as a misplaced
   binary in `image_allowed` groups. Local values meant as substrings must
@@ -32,7 +33,7 @@ version, and run `cleanfeed-admin.pl --check-config`.
   `test_groups`, `adult_groups`, `not_adult_groups`, `faq_groups`,
   `ratio_exclude`, `local_approved_groups`, `phl_exempt`, `phr_exempt`,
   `bad_nph_hosts`, `supersedes_exempt` and `poison_groups`; before, it
-  matched every group or host.
+  matched every group or host, or reused an unrelated earlier pattern.
 - `badurls_tool/badurl.py` writes notes on their own comment lines.
   Regenerate every list it wrote since 2026.12.3-gw: those rules match
   nothing.
