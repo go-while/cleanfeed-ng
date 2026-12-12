@@ -388,4 +388,23 @@ ok(!article_is_fully_excluded(['linux.debian.changes.devel', 'alt.test']),
         'a real HTML file attachment is still rejected');
 }
 
+# The Base64 body preview: header with surrounding whitespace, decoded
+# prefix only.
+{
+    require MIME::Base64;
+    my $text = "hello preview marker\n" . ('x' x 100000) . "\n";
+    %hdr = (test_article_headers('comp.misc', '<b64-preview@example.invalid>'),
+        'Content-Transfer-Encoding' => ' base64 ',
+        'Content-Type' => ' text/plain; charset=us-ascii',
+        __BODY__ => MIME::Base64::encode($text),
+        __LINES__ => 1800);
+    filter_art();
+    like($main::body, qr/\Ahello preview marker\n/,
+        'body preview is decoded when the header has surrounding whitespace');
+    ok(length($main::body) <= $config{body_preview_bytes},
+        'body preview stays within body_preview_bytes');
+    is(length($main::body), $config{body_preview_bytes},
+        'the decoded prefix fills the whole preview');
+}
+
 done_testing();

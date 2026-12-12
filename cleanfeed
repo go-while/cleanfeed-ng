@@ -1330,10 +1330,13 @@ sub filter_art {
     $lines = $state{lines}; # Legacy alias retained for local hooks.
 
     # Build the bounded lowercase body preview used by historical rules.
+    # Decode only the encoded prefix the preview needs, and recognize the
+    # header with surrounding whitespace as is_binary() does.
     if (not $config{nobase64}
-    and $hdr{'Content-Transfer-Encoding'} =~ /^base64$/i
-    and $hdr{'Content-Type'} =~ /^text/i) {
-        $body = lc substr(MIME::Base64::decode($hdr{__BODY__} || ''), 0, $config{body_preview_bytes});
+    and ($hdr{'Content-Transfer-Encoding'} || '') =~ /^\s*base64\s*$/i
+    and ($hdr{'Content-Type'} || '') =~ /^\s*text\//i) {
+        $body = lc substr(MIME::Base64::decode(substr($hdr{__BODY__} || '', 0,
+            base64_prefix_bytes($config{body_preview_bytes}))), 0, $config{body_preview_bytes});
     } else {
         $body = lc substr($hdr{__BODY__} || '', 0, $config{body_preview_bytes});
     };
@@ -2363,6 +2366,14 @@ sub filter_art {
 # configured value of zero intentionally restores full-body normalization and
 # may therefore be expensive on very large articles.  The result is cached for
 # the lifetime of the current article.
+# Encoded bytes to decode for a decoded prefix of $limit bytes: four Base64
+# characters per three bytes, CR/LF for 76-column lines, a small margin.
+sub base64_prefix_bytes {
+    my ($limit) = @_;
+    my $base64_chars = int(($limit + 2) / 3) * 4;
+    return $base64_chars + int($base64_chars / 76) * 2 + 32;
+}
+
 sub external_regex_body {
     return $state{external_regex_body}
         if exists $state{external_regex_body};
@@ -2381,9 +2392,7 @@ sub external_regex_body {
             # bytes.  Add CR/LF overhead for the conventional 76-column form
             # and a small safety margin so the requested decoded prefix is not
             # shortened merely because the source contains folded lines.
-            my $base64_chars = int(($limit + 2) / 3) * 4;
-            my $line_break_overhead = int($base64_chars / 76) * 2;
-            my $raw_prefix_bytes = $base64_chars + $line_break_overhead + 32;
+            my $raw_prefix_bytes = base64_prefix_bytes($limit);
             $encoded = substr($raw, 0, $raw_prefix_bytes)
                 if length($raw) > $raw_prefix_bytes;
         }
