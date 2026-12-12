@@ -15,6 +15,42 @@ All notable changes to cleanfeed-ng are documented here.
   `cleanfeed.local` but has no effect. The `bot.signature` rule and
   `local_filter_bot` hook stay for local hooks.
 
+### Fixed
+- The HTML report (`html_statfile`) listed raw poster IP addresses as
+  Supersedes counter keys; it now lists a hash of each key.
+- The MIME HTML attachment check (`block_mime_html`) could take time
+  quadratic in the length of one crafted body line.
+- A decoy `x-boundary=` or a `boundary=` inside another quoted parameter
+  of a `multipart/signed` article could hide a binary attachment.
+- A single-part attachment declared only by its top-level
+  `Content-Disposition: attachment` and a Base64 or binary encoding was
+  not detected when it was small.
+- Regex list files (`bad_from`, `bad_subject`, `bad_body`, `bad_url*`,
+  `trusted_*`) were cut at the first `#` and split on whitespace, so a
+  multi-word rule became several broad alternatives.
+- `anomaly_window => 0` passed validation and made `filter_art` die.
+- The injecting host was not read from `Injection-Info` or `X-Trace` for
+  hosts with a two-letter label (`.de`, `.fr`, `.uk`, ...); the first
+  Path host was used instead.
+- The Base64 body preview decoded the whole body, and missed headers
+  with whitespace around `base64`.
+- Short valid Base64 bodies were logged as `mime.base64.payload_missing`.
+- `cleanfeed-admin.pl --test-article` printed reason codes cleanfeed
+  does not use; `--check-config` compiled the exact-token lists as regexes.
+- Docs: `bad_paths`, `bad_cancel_paths`, `bad_adult_paths`, `bad_hosts`
+  and `bad_hosts_central` hold exact tokens, not regexes (the code has
+  always matched them exactly); `%config_append` belongs inside
+  `local_config`; the local hook example uses `$state{localfeed}`.
+
+### Upgrading
+- In regex list files, a line is now one whole expression. A line that
+  held several space-separated expressions, or a pattern followed by
+  `# comment`, must be split into one expression per line with comments
+  on lines of their own.
+- Peers whose injecting host has a two-letter label are now attributed
+  to that host instead of the first Path host; check `%Peer_Policies`
+  and `trusted_hosts` entries for such peers.
+
 ## 2026.12.2-gw - go-while/cleanfeed-ng fork release
 
 Replaces 2026.12.1-gw, which was tagged on 2026-12-12 and withdrawn.
