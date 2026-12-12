@@ -326,7 +326,8 @@ ok(article_is_fully_excluded(['linux.debian.changes.devel', 'linux.kernel']),
 ok(!article_is_fully_excluded(['linux.debian.changes.devel', 'alt.test']),
     'one non-excluded target disables the bypass');
 
-# Angle-bracket bot regex must stay linear on long non-matching runs of [\r<=>].
+# Long runs of [\r<=>] must not stall the filter (the Angle-bracket bot
+# check that could backtrack on them was removed).
 {
     my %ab_hdr = test_article_headers('comp.misc', '<angle-bracket-dos@example.invalid>');
     $ab_hdr{__BODY__} = ("\r" x 300000) . "x\r\n";
@@ -346,8 +347,8 @@ ok(!article_is_fully_excluded(['linux.debian.changes.devel', 'alt.test']),
 
     %hdr = (test_article_headers('comp.misc', '<angle-bracket-hit@example.invalid>'),
         __BODY__ => "==\r==\r\n", __LINES__ => 1);
-    like(filter_art(), qr/^\[CF-BOT-SIGNATURE\]/,
-        'angle-bracket bot run ending at line end still rejects with CF-BOT-SIGNATURE');
+    is(filter_art(), '',
+        'former angle-bracket bot pattern is no longer rejected');
 
     %hdr = (test_article_headers('comp.misc', '<angle-bracket-ctrl@example.invalid>'),
         __BODY__ => "a <= b => c\r\n", __LINES__ => 1);

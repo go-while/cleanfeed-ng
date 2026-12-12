@@ -91,8 +91,8 @@ emitted by `policy_log_event()`.
 | `cancel.user_spam` | `CF-CANCEL-USER-SPAM` | User-issued spam cancel forbidden by policy. |
 | `cancel.rejected_target` | `CF-CANCEL-REJECTED-TARGET` | Cancel targets an already rejected article. |
 | `supersedes.rogue` | `CF-SUPERSEDES-ROGUE` | Supersedes violated configured path policy. |
-| `repost.message_id` | `CF-REPOST-MESSAGE-ID` | Redundant repost detected by Message-ID history. |
-| `repost.cache` | `CF-REPOST-CACHE` | Redundant repost detected by repost cache. |
+| `repost.message_id` | `CF-REPOST-MESSAGE-ID` | Redundant resurrector repost (Message-ID). No longer emitted by the stock filter; kept for local hooks. |
+| `repost.cache` | `CF-REPOST-CACHE` | Redundant resurrector repost (history cache). No longer emitted by the stock filter; kept for local hooks. |
 | `approval.forged` | `CF-APPROVAL-FORGED` | Approval header failed configured trust rules. |
 | `control.big8_source` | `CF-CONTROL-BIG8-SOURCE` | Big-8 control came from an unauthorized source. |
 | `control.unapproved` | `CF-CONTROL-UNAPPROVED` | Control message lacked required approval. |

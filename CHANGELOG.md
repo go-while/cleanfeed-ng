@@ -2,6 +2,19 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
+## Unreleased
+
+### Removed
+- Signature checks for bots and spam tools of the late 1990s and early
+  2000s that no longer match current traffic: NewsAgent Message-ID and
+  Path forms, the resurrector REPOST check, MID-Bot, Message-ID/X-Mailer
+  bot, Smart Post Pro, PN bot, PFM bot, the X-Bot software list,
+  Email Platinum, the newsgroup autoposter and Angle-bracket bot body
+  patterns, the fake multipart bot, Netscape Collabra newgroups and
+  newgroups forged as tale. `block_extra_reposts` is still accepted in
+  `cleanfeed.local` but has no effect. The `bot.signature` rule and
+  `local_filter_bot` hook stay for local hooks.
+
 ## 2026.12.2-gw - go-while/cleanfeed-ng fork release
 
 Replaces 2026.12.1-gw, which was tagged on 2026-12-12 and withdrawn.

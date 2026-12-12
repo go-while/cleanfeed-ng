@@ -98,7 +98,7 @@ sub local_config {
     block_late_cancels => 0,    # block cancels of rejected articles
     block_user_spamcancels => 1,# reject spam cancels
     block_user_cancels => 0,    # accept only spam cancels
-    block_extra_reposts => 1,   # block reposts for articles not cancelled
+    block_extra_reposts => 1,   # ignored: the resurrector REPOST check was removed
 
     do_md5 => 1,                # do the md5 checks?
     do_phl => 1,                # do the posting-host/lines EMP check?

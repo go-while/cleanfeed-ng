@@ -509,20 +509,13 @@ is(classify(content_type => 'multipart/mixed; boundary="m"',
             "See http://example.invalid/x for details.\r\n", Subject => 'CHECK THIS LINK'),
         '', 'non-URL-only CRLF body does not receive OnlyURL score');
 
-    # Redundant REPOST (ID) check must strip CR from Message-ID lines in CRLF bodies.
+    # The resurrector REPOST check was removed: such an article is accepted.
     $config{do_scoring_filter} = 0;
     my $repost_crlf = "Repost notice.\r\n========= WAS CANCELLED BY =======:\r\n"
         . "Message-ID: <cancel.0123456789AB.abcdefgh\@abcdefgh.com>\r\n";
-    my $repost_lf = "Repost notice.\n========= WAS CANCELLED BY =======:\n"
-        . "Message-ID: <cancel.0123456789AB.abcdefgh\@abcdefgh.com>\n";
-    like($filter_raw_b64->('<repost-crlf@example.invalid>', $repost_crlf,
+    is($filter_raw_b64->('<repost-crlf@example.invalid>', $repost_crlf,
             Subject => 'REPOST: x', Path => 'peer.example!resurrector!not-for-mail'),
-        qr/^\[CF-REPOST-MESSAGE-ID\]/,
-        'redundant REPOST (ID) with CRLF body is rejected as CF-REPOST-MESSAGE-ID');
-    like($filter_raw_b64->('<repost-lf@example.invalid>', $repost_lf,
-            Subject => 'REPOST: x', Path => 'peer.example!resurrector!not-for-mail'),
-        qr/^\[CF-REPOST-MESSAGE-ID\]/,
-        'redundant REPOST (ID) with LF body is rejected as CF-REPOST-MESSAGE-ID');
+        '', 'resurrector REPOST is no longer rejected');
 }
 
 done_testing();

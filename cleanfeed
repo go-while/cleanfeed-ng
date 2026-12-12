@@ -155,7 +155,7 @@ sub get_config {
     block_late_cancels => 0,    # block cancels of rejected articles
     block_user_spamcancels => 1,# reject spam cancels
     block_user_cancels => 0,    # accept only spam cancels
-    block_extra_reposts => 1,   # block reposts for articles not cancelled
+    block_extra_reposts => 1,   # ignored: the resurrector REPOST check was removed
 
     do_md5 => 1,                # do the md5 checks?
     do_phl => 1,                # do the posting-host/lines EMP check?
@@ -689,14 +689,6 @@ $two_point_words = "$drugs".
     '|(?:live|real|innocent).girl|phone.{0,5}(?:sex|fun|play)|she.?male'.
     '|lolita|dildo|whore|fingering|barely.?(?:18|legal)|[gm]ilf|no.?limit'.
     '|uncensored|age.?play|pedo\b|pedophile';
-
-# assorted spamware names found in X-Newreader/X-Mailer/etc headers
-$Xbot = '^2\.\d\.(?:\d\d? [a-z]|\d\d?)$|newsgroup bulk mailer'
-    . '|calvacade *98|atomicpost|uncle *spam'
-    . '|metanews \d|metapost|ng post|girlsdeluxe|usenet replayer'
-    . '|express news poster|^superpost auto marketer';
-
-##############################################################################
 
 # Keep all top-level initialization inside one guarded transaction.  A failed
 # reload must never leave an older filter_art() running against partially reset
@@ -1300,7 +1292,6 @@ sub filter_art {
     # cache_is_binary;  Flag:   True if content is Binary
     # localfeed;        Flag:   True if article source is local
     # spamsource;       Flag:   True if article origin is spam friendly
-    # xreader;          Str:    Newsreader application, if specified
     # scoreval;         Int:    Numeric representation of article score
     # urlcount;         Int:    Number of URL's in an article
     # charset;          Str:    Article charset (if defined in Content-Type)
@@ -1529,29 +1520,12 @@ sub filter_art {
         return reject("Bad path ($_)", 'Bad site') if exists $Bad_Path{$_};
     }
 
-    # check for the most simple newsagent variations
-    if ($hdr{'Message-ID'} =~
-            /^<
-                (?:cancel\.)*
-                [0-9A-F]{8,15}\.[a-z]{4,11}
-                \@[a-z]{4,11}\.(?:net|mil|gov|org|edu|com)
-            >$/x) {
-        if ($hdr{'X-Cancelled-By'}) {
-            return reject('Cancel for rejected article');
-        } else {
-            return reject('NewsAgent', 'Bot signature');
-        }
-    }
-
     # This check should only trap articles in inn < 2.6. From that time,
     # Message-ID validation to RFC5536 is integrated.
     if ($hdr{'Message-ID'} !~ $messageid_re) {
         my $rej = reject('Bad Message-ID', 'Invalid Header');
         return $rej if defined $rej and $rej ne '';
     };
-
-    return reject('NewsAgent (Path)')
-        if $hdr{Path} =~ /\.(?:posted|mismatch)$/;
 
     # regular articles #######################################################
     if (not $hdr{Control}) {
@@ -1585,20 +1559,6 @@ sub filter_art {
                 my $rej = reject(@result);
                 return $rej if defined $rej and $rej ne '';
             }
-        }
-
-        # first thing, handle reposts ########################################
-        if ($config{block_extra_reposts} and $hdr{Subject} =~ /^REPOST: /
-                and $hdr{Path} =~ /!resurrector!/) {
-            my ($canid, $canpath);
-
-            $canid = $1 if $hdr{__BODY__} =~
-                /\n========= WAS CANCELLED BY =======:.*\nMessage-ID: (.*?)\r?\n/s;
-            return reject('Redundant REPOST (cache)')
-                if $canid and $MIDhistory->check($canid);
-            return reject('Redundant REPOST (ID)')
-                if $canid =~ /^<(?:[a-z]{16,17}|[0-9]{10}|[0-9]{10})\@/
-                    or $canid =~ /^<(?:cancel\.)*[0-9A-F]{8,15}\.[a-z]{4,11}\@[a-z]{4,11}\.(?:net|mil|gov|org|edu|com)>$/;
         }
 
         # basic checks on headers ############################################
@@ -1811,62 +1771,6 @@ sub filter_art {
 
             
 
-        # bot checks #########################################################
-        return reject('MID-Bot', 'Bot signature')
-            if $lch{'message-id'} =~
-                /(?:
-                    ^<\d{12}\@[a-z]{10}>$|
-                    \@\d+>$|
-                    msgidabcxyz\.com>$|
-                    no(?:ne|where)\d+\.yet>$|
-                    strip_path>$|
-                    ^<[^ \t\.]+\@\d+G\d+O\d+O\d+F\d+.com>$
-                )/x;
-
-        if ($hdr{'User-Agent'}) {
-        } elsif ($hdr{'X-Mailer'}) {
-            return reject('Message-ID/X-Mailer bot', 'Bot signature')
-                if $hdr{'Message-ID'} =~ /^<(.*)@/
-                    and $hdr{'X-Mailer'} eq $1;
-        } elsif ($hdr{'X-Newsreader'}) {
-            return reject('Smart Post Pro', 'Bot signature')
-                if $hdr{'X-Newsreader'} =~ /^[a-z]{7,11}$/
-                    and $hdr{From} =~ /^[a-z]{7,13}\@[a-z]{7,12}\.com$/;
-        } else {
-            my $pathtail = '';
-            my $fromhost = '';
-            $hdr{Path} =~ /.*!(.*)$/ and $pathtail = $1;
-            $hdr{From} =~ /@(.*?)>?$/ and $fromhost = $1;
-
-            # Path/Newsgroups bot, contains just one MIME part
-            return reject('PN bot', 'Bot signature')
-                if $pathtail eq $hdr{Newsgroups}
-                    and $hdr{From} !~ /\Q$pathtail\E\@/
-                    and $hdr{'Content-Type'}
-                        =~ /^multipart; boundary="_NextPart_/;
-
-            # Path/From/Message-ID bot
-            if ($hdr{'Message-ID'} =~ /^<\d{8}\.?\d{4}\@\Q$fromhost\E>$/) {
-                return reject('PFM bot path') if $pathtail eq $fromhost;
-                return reject('PFM bot misc', 'Bot signature')
-                    if $hdr{Subject} !~ / \d+ bytes \(\d+\/\d+\)$/;
-            }
-        } # no X-Mailer/X-Newsreader/User-Agent header
-
-        $state{xreader} = x_reader();
-        return reject("X-Bot ($state{xreader})", 'Bot signature')
-            if $state{xreader} =~ /$Xbot/;
-
-        return reject('Email Platinum', 'Bot signature')
-            if $lch{organization} =~ /email platinum/;
-
-        if (not $gr{reports} and not $hdr{References}) {
-            return reject('Bot - Newsgroup autoposter', 'Bot signature')
-                if $hdr{__BODY__}
-                    =~ /\n---[\r\n]+[A-Z][a-z \t]{120,}\.?[\r\n]+/;
-            return reject('Angle-bracket bot', 'Bot signature')
-                if $hdr{__BODY__} =~ /(?<![\r<=>])(?=(?>[\r<=>]+)$)[\r<=>]+\r[\r<=>]/m;
-        }
 
         if (defined &local_filter_bot) {
             my @result = local_filter_bot();
@@ -2028,9 +1932,6 @@ sub filter_art {
             }
         }
 
-        # bot checks, the second part ########################################
-        return reject('Fake multipart bot', 'Bot signature')
-            if $hdr{Subject} =~ m#\[(\d+)/(\d+)\]$# and $1 > $2;
         #
 
         # Reject bad From headers.  We also check Sender and Reply-To headers
@@ -2395,20 +2296,11 @@ sub filter_art {
         my $control_type = $1;
         my $control_group = $2;
 
-        return reject("Bogus $control_type message from Collabra luser",
-            'Bad control message')
-            if $hdr{Distribution} =~ /collabra-internal/ or $hdr{__BODY__}
-                =~ /Control message generated by Netscape Collabra Server/;
-
         if ($control_group
                 =~ /^(?:comp|misc|news|rec|soc|sci|humanities|talk)\./) {
             return reject("Big 8 $control_type message from wrong address",
                     'Bad control message')
                 if $hdr{From} !~ /group-admin\@isc\.org/;
-        } else {
-            return reject("Forged non-big-8 $control_type message supposedly from tale", 'Bad control message')
-                if $hdr{From}
-                    =~ /(?:group-admin|tale)\@isc\.org|tale\@uunet\.uu\.net/;
         }
 
         return reject("Unapproved $control_type message",
@@ -2993,15 +2885,6 @@ sub apply_phn_filter {
     my $reason = $reason_for{$source}
         || 'EMP posting-identity/newsgroups threshold exceeded';
     return reject($reason, 'EMP (phn)', 'emp.phn');
-}
-
-# Attempt to determine the client software
-sub x_reader {
-    return  lc $hdr{'X-Newsreader'} ||
-            lc $hdr{'User-Agent'}   ||
-            lc $hdr{'X-Newsposter'} ||
-            lc $hdr{'X-Poster'}     ||
-            lc $hdr{'X-Mailer'}     || '';
 }
 
 sub reject {
