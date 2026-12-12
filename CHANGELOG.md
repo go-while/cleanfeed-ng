@@ -2,7 +2,11 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
-## Unreleased
+## 2026.12.3-gw - go-while/cleanfeed-ng fork release
+
+2026.12.2-gw plus the removals and fixes below. See
+`RELEASE-NOTES-2026.12.3-gw.md`, which lists the behaviour changes to check
+before upgrading (regex list lines, two-letter injector hosts).
 
 ### Removed
 - Signature checks for bots and spam tools of the late 1990s and early
