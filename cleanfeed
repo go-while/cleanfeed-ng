@@ -375,7 +375,8 @@ sub get_config {
     image_allowed => '\.pictures',
 
     # Extensions on image files that are allowed in 'image_allowed' groups.
-    # These are not case sensitive.
+    # These are not case sensitive.  An alternative must match the whole
+    # extension (without the dot): 'jpe?g' allows x.jpg, not x.jpgexe.
     image_extensions => 'jpe?g|png|gif|icon?',
 
     ### no binaries allowed even if bin_allowed matches
@@ -1021,11 +1022,13 @@ sub classify_group_primary_uncached {
     $mask |= GC_POISON    if $config{poison_groups} and /$config{poison_groups}/o;
     $mask |= GC_REPORTS   if $config{spam_report_groups} and /$config{spam_report_groups}/o;
     $mask |= GC_NO_CANCEL if $config{no_cancel_groups} and /$config{no_cancel_groups}/o;
-    $mask |= GC_TEST      if /$config{test_groups}/o;
-    $mask |= GC_ADULT     if /$config{adult_groups}/o and not /$config{not_adult_groups}/o;
-    $mask |= GC_FAQ       if /$config{faq_groups}/o;
-    $mask |= GC_RATIO     if /$config{ratio_exclude}/o;
-    $mask |= GC_APPROVED  if /$config{local_approved_groups}/o;
+    $mask |= GC_TEST      if $config{test_groups} and /$config{test_groups}/o;
+    $mask |= GC_ADULT     if $config{adult_groups} and /$config{adult_groups}/o
+        and not ($config{not_adult_groups} and /$config{not_adult_groups}/o);
+    $mask |= GC_FAQ       if $config{faq_groups} and /$config{faq_groups}/o;
+    $mask |= GC_RATIO     if $config{ratio_exclude} and /$config{ratio_exclude}/o;
+    $mask |= GC_APPROVED  if $config{local_approved_groups}
+        and /$config{local_approved_groups}/o;
     return $mask;
 }
 
@@ -1703,7 +1706,7 @@ sub filter_art {
                     # Is the binary an image?
                     if ($config{image_extensions}
                     and defined $state{file_extension}
-                    and $state{file_extension} =~ /$config{image_extensions}/) {
+                    and $state{file_extension} =~ /\A(?:$config{image_extensions})\z/) {
                         if (not $gr{image}) {
                             my $rej = reject("Binary Image: misplaced $state{file_extension}",
                                 undef, 'binary.image');
@@ -1821,8 +1824,10 @@ sub filter_art {
             if ($config{do_phl} and not $gr{allmod}
             and $state{posting_host} and not $gr{phlskip}
             and not is_binary() and not $gr{alltest}
-            and not $state{posting_host} =~ /(?:$config{phl_exempt})/o
-            and not $state{injection_host} =~ /(?:$config{bad_nph_hosts})/o
+            and not ($config{phl_exempt}
+                and $state{posting_host} =~ /(?:$config{phl_exempt})/o)
+            and not ($config{bad_nph_hosts}
+                and $state{injection_host} =~ /(?:$config{bad_nph_hosts})/o)
             and not ($gr{binary} and $state{lines} > 100
                 and $hdr{Subject} =~ /[\(\[]\d+\/\d+[\)\]]/)) {
                     if ($PHLhistory->add("$state{posting_host} $state{lines}")) {
@@ -1866,8 +1871,10 @@ sub filter_art {
         if ($config{do_phr} and $gr{phrinc}
             and not ($gr{binary} and $state{lines} > 100)) {
             if ($state{posting_host}
-            and not $state{injection_host} =~ /(?:$config{bad_nph_hosts})/o) {
-                if (not $state{posting_host} =~ /(?:$config{phr_exempt})/o) {
+            and not ($config{bad_nph_hosts}
+                and $state{injection_host} =~ /(?:$config{bad_nph_hosts})/o)) {
+                if (not ($config{phr_exempt}
+                    and $state{posting_host} =~ /(?:$config{phr_exempt})/o)) {
                     if ($PHRhistory->add("$state{posting_host}")) {
                         my $rej = reject('EMP posting-host/high-risk-group threshold exceeded', 'EMP (phr)', 'emp.phr');
                         return $rej if defined $rej and $rej ne '';
@@ -1898,7 +1905,8 @@ sub filter_art {
         }
 
         if ($config{do_supersedes_filter} and $hdr{Supersedes}
-            and not $state{posting_host} =~ /$config{supersedes_exempt}/o) {
+            and not ($config{supersedes_exempt}
+                and $state{posting_host} =~ /$config{supersedes_exempt}/o)) {
             my $source;
             if ($state{posting_host}) {
                 $source = lc $state{posting_host};
@@ -2314,7 +2322,7 @@ sub filter_art {
 
         return reject("Newgroup for poison group $control_group",
             'Bad control message')
-            if $control_type eq 'newgroup'
+            if $control_type eq 'newgroup' and $config{poison_groups}
                 and $control_group =~ /$config{poison_groups}/o;
 
         if (defined &local_filter_control) {
