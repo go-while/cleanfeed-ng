@@ -2249,7 +2249,7 @@ sub filter_art {
         }
 
     # cancel messages ########################################################
-    } elsif ($hdr{Control} =~ /^$hws*cancel/) {
+    } elsif ($hdr{Control} =~ /^$hws*cancel/i) {
         foreach (@Path_Entries) {
             return reject("Cancel with $_ in path", 'Rogue cancel')
                 if exists $Bad_Cancel_Path{$_};
@@ -2268,7 +2268,7 @@ sub filter_art {
             if $gr{no_cancel} and not $hdr{Path} =~ /!cyberspam!/;
 
         if ($config{block_late_cancels}
-                and $hdr{Control} =~ /^cancel$hws+(.+)$/) {
+                and $hdr{Control} =~ /^cancel$hws+(.+)$/i) {
             return reject('Cancel for rejected article')
                 if $MIDhistory->check($1);
         }
@@ -2298,8 +2298,9 @@ sub filter_art {
         }
 
     # newgroup and rmgroup messages ##########################################
-    } elsif ($hdr{Control} =~ /^$hws*((?:new|rm)group)$hws+(.*)/) {
-        my $control_type = $1;
+    } elsif ($hdr{Control} =~ /^$hws*((?:new|rm)group)$hws+(.*)/i) {
+        # innd and controlchan accept the verb in any case.
+        my $control_type = lc $1;
         my $control_group = $2;
 
         if ($control_group
@@ -2327,7 +2328,7 @@ sub filter_art {
 
     # other control messages #################################################
     } elsif ($hdr{Control} =~ /^$hws*(\w+)(?:$hws+(.*))?/) {
-        my $control_type = $1;
+        my $control_type = lc $1;
         my $control_group = $2;
     
         return reject("$control_type with Supersedes header")

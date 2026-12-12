@@ -2,6 +2,14 @@
 
 All notable changes to cleanfeed-ng are documented here.
 
+## Unreleased
+
+### Fixed
+- Control messages are recognised whatever the case of their verb, as
+  innd does: `Control: Cancel <id>` or `Control: Newgroup comp.foo`
+  skipped every cancel, newgroup/rmgroup, obsolete and ihave/sendme
+  check, and innd still acted on them.
+
 ## 2026.12.4-gw - go-while/cleanfeed-ng fork release
 
 2026.12.3-gw plus the fixes below. See `RELEASE-NOTES-2026.12.4-gw.md`.
