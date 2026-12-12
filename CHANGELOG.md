@@ -16,8 +16,9 @@ All notable changes to cleanfeed-ng are documented here.
   `local_filter_bot` hook stay for local hooks.
 
 ### Fixed
-- The HTML report (`html_statfile`) listed raw poster IP addresses as
-  Supersedes counter keys; it now lists a hash of each key.
+- The HTML report (`html_statfile`) and the statfile listed raw poster
+  IP addresses as Supersedes counter keys; both now give only the number
+  of entries.
 - The MIME HTML attachment check (`block_mime_html`) could take time
   quadratic in the length of one crafted body line.
 - A decoy `x-boundary=` or a `boundary=` inside another quoted parameter

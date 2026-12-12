@@ -987,23 +987,24 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
         'block_all_binaries rejects yEnc payload with CF-BINARY-YENC');
 }
 
-# The HTML report must not publish raw posting hosts or IP literals from the
-# Supersedes rate limiter.
+# The HTML report and the statfile must not publish posting hosts or IP
+# literals from the Supersedes rate limiter.
 {
     get_config();
     my $dir = tempdir(CLEANUP => 1);
     $config{html_statfile} = "$dir/cleanfeed.html";
+    $config{statfile} = "$dir/cleanfeed.stat";
+    $config{$_} = '' for qw(metrics_status_file metrics_csv_file debug_batch_directory emp_dump_file);
     local $main::Suphistory = Cleanfeed::RateLimit->new;
     $main::Suphistory->add('192.0.2.17');
     $main::Suphistory->add('2001:db8::5');
-    write_html_stats();
-    open my $fh, '<', "$dir/cleanfeed.html" or die $!;
-    my $html = do { local $/; <$fh> };
-    close $fh;
-    unlike($html, qr/192\.0\.2\.17|2001:db8::5/,
-        'HTML Supersedes counters do not contain raw posting hosts');
-    like($html, qr/\Q@{[phn_identity_hash('192.0.2.17')]}\E/,
-        'HTML Supersedes counters list the hashed key');
+    writestats(1, 0, 1);
+    for my $file ('cleanfeed.html', 'cleanfeed.stat') {
+        open my $fh, '<', "$dir/$file" or die "$file: $!";
+        my $text = do { local $/; <$fh> };
+        close $fh;
+        unlike($text, qr/192\.0\.2\.17|2001:db8::5/, "$file does not contain Supersedes keys");
+    }
 }
 
 # Regex list files: one expression per line, spaces and a later # kept.

@@ -4296,15 +4296,8 @@ HTML_HEAD
             . html_escape($Config_Fingerprint) . "</code></p>\n";
     }
 
-    if ($Suphistory) {
-        # Keys are posting hosts or IP literals: publish only a correlation
-        # hash, as the policy log does for posting identities.
-        my $items = $Suphistory->items;
-        my %hashed;
-        $hashed{phn_identity_hash($_)} += $items->{$_} for keys %$items;
-        $html .= '<h2>Supersedes counters</h2><table><tr><th>Key (hash)</th><th>Count</th></tr>'
-            . html_table_rows(\%hashed, 'Count') . "</table>\n";
-    }
+    # No per-key Supersedes counters: the keys are posting hosts and IP
+    # addresses; the History tables above give the entry count.
 
     $html .= "</body></html>\n";
     atomic_write_file($path, $html, 'HTML statistics file', 0644, 0755);
@@ -4383,13 +4376,9 @@ sub writestats {
         print FILE "\nWARNING: $warning->{text}\n";
     }
 
+    # Only the count: the keys are posting hosts and IP addresses, and the
+    # statfile is commonly published (default /var/www/cleanfeed.stat).
     print FILE "\nSupersedes entries: $superentries\n";
-    if ($Suphistory) {
-        my $items = $Suphistory->items;
-        foreach (sort keys %$items) {
-            print FILE "  $_: $items->{$_}\n";
-        }
-    }
 
     print FILE "\n\nCurrent configuration:\n\n";
     foreach my $item (sort keys %config) {
