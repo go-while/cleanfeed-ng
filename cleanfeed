@@ -4256,9 +4256,13 @@ HTML_HEAD
     }
 
     if ($Suphistory) {
+        # Keys are posting hosts or IP literals: publish only a correlation
+        # hash, as the policy log does for posting identities.
         my $items = $Suphistory->items;
-        $html .= '<h2>Supersedes counters</h2><table><tr><th>Key</th><th>Count</th></tr>'
-            . html_table_rows($items, 'Count') . "</table>\n";
+        my %hashed;
+        $hashed{phn_identity_hash($_)} += $items->{$_} for keys %$items;
+        $html .= '<h2>Supersedes counters</h2><table><tr><th>Key (hash)</th><th>Count</th></tr>'
+            . html_table_rows(\%hashed, 'Count') . "</table>\n";
     }
 
     $html .= "</body></html>\n";

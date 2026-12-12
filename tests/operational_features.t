@@ -975,4 +975,23 @@ is($Group_Class_Cache_Size,0,'oversized group name is classified but not cached'
         'block_all_binaries rejects yEnc payload with CF-BINARY-YENC');
 }
 
+# The HTML report must not publish raw posting hosts or IP literals from the
+# Supersedes rate limiter.
+{
+    get_config();
+    my $dir = tempdir(CLEANUP => 1);
+    $config{html_statfile} = "$dir/cleanfeed.html";
+    local $main::Suphistory = Cleanfeed::RateLimit->new;
+    $main::Suphistory->add('192.0.2.17');
+    $main::Suphistory->add('2001:db8::5');
+    write_html_stats();
+    open my $fh, '<', "$dir/cleanfeed.html" or die $!;
+    my $html = do { local $/; <$fh> };
+    close $fh;
+    unlike($html, qr/192\.0\.2\.17|2001:db8::5/,
+        'HTML Supersedes counters do not contain raw posting hosts');
+    like($html, qr/\Q@{[phn_identity_hash('192.0.2.17')]}\E/,
+        'HTML Supersedes counters list the hashed key');
+}
+
 done_testing();
